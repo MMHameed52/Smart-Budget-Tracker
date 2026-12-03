@@ -1,0 +1,12 @@
+{
+  "name": "smart-budget-tracker",
+  "version": "0.1.0",
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.5.15",
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "morgan": "^1.12.1"
+  }
+}

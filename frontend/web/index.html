@@ -1,0 +1,42 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Frontend ↔ Backend</title>
+<style>
+body{font-family:system-ui;margin:24px;background:#F5EFE6;color:#2F3033}h1{color:#A0762E;margin:0 0 4px}.sub{color:#6E6E6E;margin:0 0 14px}
+.card{background:#fff;border-radius:12px;padding:16px;box-shadow:0 1px 4px #0002;max-width:860px}
+button{background:#1B2A41;color:#fff;border:0;border-radius:8px;padding:10px 14px;font-size:14px;cursor:pointer;margin:0 8px 8px 0}
+.log{white-space:pre-wrap;font-family:Consolas,monospace;font-size:13px;height:260px;overflow:auto;background:#162033;color:#E6E9F0;padding:10px;border-radius:8px}
+.ok{color:#8FD0B8}.bad{color:#F29B8E}.dim{color:#8FA3C8}
+</style></head><body>
+<h1>Page on :5173 → API on :3000</h1><p class="sub">Every button uses the same production <code>request()</code> helper: method, header, stringify, res.ok, timeout — and one try/catch.</p>
+<div class="card">
+ <button id="b1">GET /api/restaurants</button><button id="b2">POST /api/orders (empty cart)</button><button id="b3">POST /api/orders (valid)</button><button id="b4">GET /api/nope</button><button id="b5">clear</button>
+ <div class="log" id="log"></div></div>
+<script>
+const API = "http://localhost:3000";                       // in Vite this would be import.meta.env.VITE_API_URL
+const log = (t, cls) => { const d = document.createElement("div"); d.className = cls || ""; d.textContent = t; document.getElementById("log").appendChild(d); };
+// ---- the copy-paste-worthy template: one helper for every call ----
+async function request(path, { method = "GET", body } = {}) {
+  const t0 = performance.now();
+  try {
+    const res = await fetch(API + path, {
+      method,
+      headers: body ? { "Content-Type": "application/json" } : {},
+      body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(5000),                  // fetch has no timeout by default
+    });
+    const data = await res.json().catch(() => null);       // body may be empty or not JSON
+    log(`${method} ${path} → HTTP ${res.status} in ${(performance.now() - t0).toFixed(0)} ms  ${JSON.stringify(data)}`, res.ok ? "ok" : "bad");
+    if (!res.ok) throw new Error(data?.error ?? "HTTP " + res.status);   // 4xx/5xx do NOT reject by themselves
+    return data;
+  } catch (err) {
+    // network failure, CORS block, timeout, or the HTTP error we threw above
+    log(`${method} ${path} ✗ ${err.name}: ${err.message}`, "bad");
+    throw err;
+  }
+}
+b1.onclick = () => request("/api/restaurants").catch(() => {});
+b2.onclick = () => request("/api/orders", { method: "POST", body: { restaurantId: 1, items: [] } }).catch(() => {});
+b3.onclick = () => request("/api/orders", { method: "POST", body: { restaurantId: 1, items: [{ id: 7, qty: 2 }] } }).catch(() => {});
+b4.onclick = () => request("/api/nope").catch(() => {});
+b5.onclick = () => document.getElementById("log").textContent = "";
+log("ready — open DevTools → Console and Network, then click", "dim");
+</script></body></html>
