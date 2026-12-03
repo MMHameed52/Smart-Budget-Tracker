@@ -1,5 +1,5 @@
-// 02-agent/server.js — the agent as a backend service: the browser sends a GOAL, the trace streams back over SSE (Lecture 09)
-// Run: node server.js → open http://localhost:3000     (the API key — if any — stays in process.env on this server)
+// agent/server.js — the agent as a backend service: the browser sends a GOAL, the trace streams back over SSE (Lecture 09)
+// Run: node server.js → open http://localhost:4000     (the API key — if any — stays in process.env on this server)
 const express = require("express");
 const path = require("path");
 const { runAgent } = require("./agent");
@@ -16,5 +16,6 @@ app.get("/api/agent", async (req, res) => {
   catch (err) { emit("error", { message: err.message }); }
   res.end();
 });
-app.get("/api/sent", (req, res) => res.json(sent));
-app.listen(3000, () => console.log("agent service on http://localhost:3000  — brain:", mode()));
+app.get("/api/changes", (req, res) => res.json(sent));
+const PORT = process.env.PORT || 4000;                      // the budget API owns :3000
+app.listen(PORT, () => console.log(`agent service on http://localhost:${PORT}  — brain:`, mode()));

@@ -1,20 +1,30 @@
-// 02-agent/tools.js — the agent's hands. Each tool = a JSON-Schema description (what the model sees) + a function (what YOUR code runs)
-// The data is the quiz-system project's: students, quizzes, attempts. Replace with calls to your real API / repository.
-const students = [{ id: 1, name: "Maria Chen", email: "maria@yorku.ca" }, { id: 2, name: "Omar Ali", email: "omar@yorku.ca" }];
-const quizzes = [{ id: 7, title: "HTTP basics", due: "2026-11-24" }, { id: 8, title: "REST design", due: "2026-11-28" }, { id: 9, title: "Databases", due: "2026-12-02" }];
-const attempts = [{ studentId: 1, quizId: 7, score: 90 }, { studentId: 2, quizId: 7, score: 72 }, { studentId: 2, quizId: 8, score: 65 }];
-const sent = [];
+// agent/tools.js — the agent's hands. Each tool = a JSON-Schema description (what the model sees) + a function (what YOUR code runs)
+// The tools call the Smart Budget Tracker API (backend/), so the agent sees exactly what the web app sees.
+const API = process.env.BUDGET_API_URL || "http://localhost:3000";
+const sent = [];                                             // audit of budget changes made through the agent
+
+async function api(path, { method = "GET", body } = {}) {
+  try {
+    const res = await fetch(API + path, { method, headers: body ? { "Content-Type": "application/json" } : {}, body: body && JSON.stringify(body), signal: AbortSignal.timeout(5000) });
+    const data = await res.json().catch(() => null);
+    return res.ok ? data : { error: data?.error ?? "HTTP " + res.status };      // errors are observations, not crashes
+  } catch (err) { return { error: `budget API unreachable at ${API} (${err.message})` }; }
+}
+const qs = (o) => new URLSearchParams(Object.entries(o).filter(([, v]) => v !== undefined)).toString();
 
 const tools = [
-  { name: "find_student", description: "Look up a student by e-mail address", sideEffect: false,
-    parameters: { type: "object", properties: { email: { type: "string" } }, required: ["email"] },
-    run: ({ email }) => students.find(s => s.email === email.toLowerCase()) ?? { error: "no student with that e-mail" } },
-  { name: "list_missing_quizzes", description: "Quizzes a student has not attempted yet, with due dates", sideEffect: false,
-    parameters: { type: "object", properties: { studentId: { type: "integer" } }, required: ["studentId"] },
-    run: ({ studentId }) => quizzes.filter(q => !attempts.some(a => a.studentId === studentId && a.quizId === q.id)) },
-  { name: "send_reminder", description: "E-mail a reminder to a student. IRREVERSIBLE: needs human approval.", sideEffect: true,
-    parameters: { type: "object", properties: { studentId: { type: "integer" }, message: { type: "string" } }, required: ["studentId", "message"] },
-    run: ({ studentId, message }) => { const s = students.find(x => x.id === studentId); sent.push({ to: s.email, message }); return { ok: true, to: s.email }; } },
+  { name: "get_spending", sideEffect: false,
+    description: "Spending vs. budget per category for a user in a month (default: this month). Each category has spent, limit, remaining, percent and status ok|warning|over|no_budget.",
+    parameters: { type: "object", properties: { userId: { type: "integer" }, month: { type: "string", description: "YYYY-MM" } }, required: ["userId"] },
+    run: ({ userId, month }) => api(`/api/users/${userId}/spending?${qs({ month })}`) },
+  { name: "list_transactions", sideEffect: false,
+    description: "Recent transactions for a user, newest first. Optionally filter by category.",
+    parameters: { type: "object", properties: { userId: { type: "integer" }, category: { type: "string" }, limit: { type: "integer" } }, required: ["userId"] },
+    run: ({ userId, category, limit }) => api(`/api/transactions?${qs({ userId, category, limit })}`) },
+  { name: "set_budget", sideEffect: true,
+    description: "Create or change a user's monthly budget for a category. Changes saved data: needs human approval.",
+    parameters: { type: "object", properties: { userId: { type: "integer" }, category: { type: "string" }, limit: { type: "number" } }, required: ["userId", "category", "limit"] },
+    run: async ({ userId, category, limit }) => { const r = await api("/api/budgets", { method: "PUT", body: { userId, category, limit } }); if (!r.error) sent.push(r); return r; } },
 ];
 // what the model is shown (OpenAI-compatible "function" tools) — never the run() code
 const toolSpecs = tools.map(t => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.parameters } }));

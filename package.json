@@ -1,6 +1,15 @@
 {
   "name": "smart-budget-tracker",
   "version": "0.1.0",
+  "description": "Smart Budget Tracker: tracks expenses, categorizes them automatically and warns users before they go over budget.",
+  "scripts": {
+    "api": "node backend/server.js",
+    "api:memory": "REPO=memory node backend/server.js",
+    "sql:demo": "node backend/sql/demo.js",
+    "web": "node frontend/web/server.js",
+        "agent": "node agent/server.js",
+    "agent:cli": "node agent/cli.js"
+  },
   "license": "MIT",
   "engines": { "node": ">=22" },
   "dependencies": {

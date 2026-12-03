@@ -1,1 +1,56 @@
-# Smart-Budget-Tracker
+# Smart Budget Tracker
+
+A web app that **tracks expenses, categorizes them automatically and warns users before they go over budget.**
+
+## What it does
+- **Track expenses** – record transactions and review them by date, category or amount.
+- **Auto-categorize** – new transactions are assigned a category (groceries, rent, transport, …) without manual work.
+- **Budget warnings** – set a budget per category; get alerted *before* you exceed it, not after.
+- **Budget assistant** – an AI agent that answers questions such as "How much did I spend on food this month?" using budget tools (`get_spending`, `list_transactions`, `set_budget`).
+
+## Architecture
+| Folder | Role |
+|--------|------|
+| `backend/` | Express API in layers: `routes → services → repositories → db`. Only repositories touch the database; `REPO=memory` swaps PostgreSQL for an in-memory store. CORS is on for the web page. |
+| `backend/services/` | Business rules: validation, automatic categorization (`categorizer.js`) and the budget warning (at 80% of a budget, and again when over). |
+| `backend/sql/` | PostgreSQL schema for `users`, `budgets` and `transactions`, sample queries and a runnable demo. |
+| `frontend/web/` | Browser UI: add expenses, set budgets, see spending vs. budget. Every call goes through one `request()` helper. |
+| `agent/` | LLM agent loop (`agent.js`) with budget tools in `tools.js` (`get_spending`, `list_transactions`, `set_budget`) and a model adapter in `model.js`. `set_budget` changes data, so it needs human approval. |
+
+### API
+| Method & path | What it does |
+|---------------|--------------|
+| `GET /api/users`, `POST /api/users` | List or register users |
+| `GET /api/users/:id/spending?month=YYYY-MM` | Spent vs. limit per category, with status `ok`, `warning`, `over` or `no_budget` |
+| `GET /api/transactions?userId=&category=&month=&limit=` | List transactions, newest first |
+| `POST /api/transactions` | Add a transaction `{userId, description, amount, category?, date?}`; category is auto-assigned if omitted; the response includes a `warning` when the budget is near or exceeded |
+| `GET /api/budgets?userId=`, `PUT /api/budgets` | List budgets; create or update `{userId, category, limit}` |
+
+## Getting started
+Requires **Node.js 22+**.
+
+```bash
+npm install
+npm run api           # API on :3000 (PostgreSQL via PGlite, no install needed)
+npm run web           # web app on http://localhost:5173 (needs the API running)
+npm run agent         # budget assistant on http://localhost:4000 (needs the API running)
+npm run agent:cli -- "Set my transport budget to 200" --approve
+npm run api:memory    # the same API with an in-memory store instead of a database
+npm run sql:demo      # run schema.sql and a few queries on their own
+```
+Environment variables: `PORT` (API, default 3000), `WEB_ORIGIN` (allowed CORS origin, default `http://localhost:5173`), `BUDGET_API_URL` (where the agent finds the API, default `http://localhost:3000`).
+
+### Use a real model for the agent (free options)
+Without these variables the agent uses a scripted stand-in, so it runs with no key.
+```bash
+# Groq
+LLM_BASE_URL=https://api.groq.com/openai/v1 LLM_API_KEY=gsk_... LLM_MODEL=llama-3.3-70b-versatile npm run agent
+# OpenRouter
+LLM_BASE_URL=https://openrouter.ai/api/v1 LLM_API_KEY=sk-or-... LLM_MODEL=meta-llama/llama-3.3-70b-instruct:free npm run agent
+# Ollama (local)
+LLM_BASE_URL=http://localhost:11434/v1 LLM_API_KEY=ollama LLM_MODEL=llama3.1 npm run agent
+```
+Keep keys in a `.env` file (git-ignored); never commit them.
+
+## Credits
+Starter code adapted from ITEC Lectures 08 and 10 demo kits.

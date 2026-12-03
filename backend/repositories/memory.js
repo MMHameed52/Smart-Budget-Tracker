@@ -1,0 +1,40 @@
+// repositories/memory.js — same interfaces as the *.repo.pg.js files, no database (for tests, or week 1 of a project)
+const month0 = new Date().toISOString().slice(0, 10);
+const users = [{ id: 1, name: "Maria Chen", email: "maria@example.com" }, { id: 2, name: "Omar Ali", email: "omar@example.com" }];
+const budgets = [{ id: 1, userId: 1, category: "groceries", limit: 400 }, { id: 2, userId: 1, category: "dining", limit: 150 }, { id: 3, userId: 1, category: "transport", limit: 120 }];
+const transactions = [
+  { id: 1, userId: 1, description: "Loblaws weekly shop", amount: 182.4, category: "groceries", date: month0 },
+  { id: 2, userId: 1, description: "Uber to campus", amount: 24.1, category: "transport", date: month0 },
+  { id: 3, userId: 1, description: "Pizza Nova", amount: 128, category: "dining", date: month0 },
+];
+const n = (v) => (v === undefined || v === null ? null : Number(v));
+module.exports = {
+  users: {
+    async findAll() { return users; },
+    async findById(id) { return users.find(u => u.id === Number(id)) ?? null; },
+    async create(u) {
+      if (users.some(x => x.email === u.email)) { const e = new Error("duplicate email"); e.code = "23505"; throw e; }
+      const row = { id: users.length + 1, ...u }; users.push(row); return row;
+    },
+  },
+  budgets: {
+    async findByUser(userId) { return budgets.filter(b => b.userId === Number(userId)); },
+    async upsert({ userId, category, limit }) {
+      const hit = budgets.find(b => b.userId === Number(userId) && b.category === category);
+      if (hit) { hit.limit = limit; return hit; }
+      const row = { id: budgets.length + 1, userId: Number(userId), category, limit }; budgets.push(row); return row;
+    },
+  },
+  transactions: {
+    async find({ userId, category, month, limit = 100 }) {
+      return transactions.filter(t => (!userId || t.userId === n(userId)) && (!category || t.category === category) && (!month || t.date.startsWith(month)))
+        .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id).slice(0, limit);
+    },
+    async create(t) { const row = { id: transactions.length + 1, ...t, userId: Number(t.userId), date: t.date ?? new Date().toISOString().slice(0, 10) }; transactions.push(row); return row; },
+    async spendingByCategory(userId, month) {
+      const sums = {};
+      for (const t of transactions) if (t.userId === Number(userId) && t.date.startsWith(month)) sums[t.category] = (sums[t.category] ?? 0) + t.amount;
+      return Object.entries(sums).map(([category, spent]) => ({ category, spent }));
+    },
+  },
+};

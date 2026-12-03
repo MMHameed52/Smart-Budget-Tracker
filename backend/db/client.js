@@ -2,5 +2,5 @@
 const { PGlite } = require("@electric-sql/pglite");
 const fs = require("fs"); const path = require("path");
 const db = new PGlite();
-const ready = db.exec(fs.readFileSync(path.join(__dirname, "..", "..", "01-sql", "schema.sql"), "utf8"));
+const ready = db.exec(fs.readFileSync(path.join(__dirname, "..", "sql", "schema.sql"), "utf8"));
 module.exports = { db, ready };
