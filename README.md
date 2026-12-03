@@ -22,7 +22,7 @@ A web app that **tracks expenses, categorizes them automatically and warns users
 |---------------|--------------|
 | `GET /api/users`, `POST /api/users` | List or register users |
 | `GET /api/users/:id/spending?month=YYYY-MM` | Spent vs. limit per category, with status `ok`, `warning`, `over` or `no_budget` |
-| `GET /api/transactions?userId=&category=&month=&limit=` | List transactions, newest first |
+| `GET /api/transactions?userId=&category=&month=&from=&to=&limit=` | List transactions, newest first; `from`/`to` are inclusive `YYYY-MM-DD` dates |
 | `POST /api/transactions` | Add a transaction `{userId, description, amount, category?, date?}`; category is auto-assigned if omitted; the response includes a `warning` when the budget is near or exceeded |
 | `GET /api/budgets?userId=`, `PUT /api/budgets` | List budgets; create or update `{userId, category, limit}` |
 

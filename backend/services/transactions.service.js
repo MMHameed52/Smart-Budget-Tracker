@@ -6,8 +6,13 @@ const { categorize } = require("./categorizer");
 const { httpError } = require("./errors");
 
 module.exports = {
-  list: ({ userId, category, month, limit } = {}) => repo.find({
-    userId: userId ? Number(userId) : undefined, category: category?.toLowerCase(), month, limit: limit ? Math.min(Number(limit), 500) : 100 }),
+  list: ({ userId, category, month, from, to, limit } = {}) => {
+    const isDate = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d));
+    if (from && !isDate(from)) throw httpError(400, "from must look like 2026-12-02");
+    if (to && !isDate(to)) throw httpError(400, "to must look like 2026-12-02");
+    if (from && to && from > to) throw httpError(400, "from must not be after to");
+    return repo.find({ userId: userId ? Number(userId) : undefined, category: category?.toLowerCase(), month, from, to, limit: limit ? Math.min(Number(limit), 500) : 100 });
+  },
   add: async (data = {}) => {
     await users.get(data.userId);
     if (!data.description?.trim()) throw httpError(400, "description is required");

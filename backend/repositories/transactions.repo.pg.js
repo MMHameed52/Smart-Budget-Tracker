@@ -2,12 +2,14 @@
 const { db, ready } = require("../db/client");
 const COLS = `id, user_id AS "userId", description, amount::float AS amount, category, to_char(spent_on, 'YYYY-MM-DD') AS "date"`;
 module.exports = {
-  async find({ userId, category, month, limit = 100 }) {
+  async find({ userId, category, month, from, to, limit = 100 }) {
     await ready;
     const where = [], params = [];
     if (userId)   { params.push(userId);   where.push(`user_id = $${params.length}`); }
     if (category) { params.push(category); where.push(`category = $${params.length}`); }
     if (month)    { params.push(month);    where.push(`to_char(spent_on, 'YYYY-MM') = $${params.length}`); }
+    if (from)     { params.push(from);     where.push(`spent_on >= $${params.length}::date`); }
+    if (to)       { params.push(to);       where.push(`spent_on <= $${params.length}::date`); }
     params.push(limit);
     return (await db.query(`SELECT ${COLS} FROM transactions ${where.length ? "WHERE " + where.join(" AND ") : ""}
                             ORDER BY spent_on DESC, id DESC LIMIT $${params.length}`, params)).rows;

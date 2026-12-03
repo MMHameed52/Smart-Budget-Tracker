@@ -26,8 +26,8 @@ module.exports = {
     },
   },
   transactions: {
-    async find({ userId, category, month, limit = 100 }) {
-      return transactions.filter(t => (!userId || t.userId === n(userId)) && (!category || t.category === category) && (!month || t.date.startsWith(month)))
+    async find({ userId, category, month, from, to, limit = 100 }) {
+      return transactions.filter(t => (!userId || t.userId === n(userId)) && (!category || t.category === category) && (!month || t.date.startsWith(month)) && (!from || t.date >= from) && (!to || t.date <= to))
         .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id).slice(0, limit);
     },
     async create(t) { const row = { id: transactions.length + 1, ...t, userId: Number(t.userId), date: t.date ?? new Date().toISOString().slice(0, 10) }; transactions.push(row); return row; },
