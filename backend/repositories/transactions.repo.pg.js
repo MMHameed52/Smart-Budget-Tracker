@@ -1,6 +1,6 @@
 // repositories/transactions.repo.pg.js — ALL SQL for transactions lives here. Values are always $n parameters.
 const { db, ready } = require("../db/client");
-const COLS = `id, user_id AS "userId", description, amount::float AS amount, category, to_char(spent_on, 'YYYY-MM-DD') AS "date"`;
+const COLS = `id, user_id AS "userId", description, amount::float AS amount, category, source, to_char(spent_on, 'YYYY-MM-DD') AS "date"`;
 module.exports = {
   async find({ userId, category, month, from, to, limit = 100 }) {
     await ready;
@@ -19,6 +19,20 @@ module.exports = {
     return (await db.query(`INSERT INTO transactions (user_id, description, amount, category, spent_on)
       VALUES ($1, $2, $3, $4, COALESCE($5::date, current_date)) RETURNING ${COLS}`,
       [t.userId, t.description, t.amount, t.category, t.date ?? null])).rows[0];
+  },
+  // CSV import: every row in ONE statement, so either all of them are saved or none
+  async createMany(rows) {
+    await ready;
+    if (!rows.length) return 0;
+    return (await db.query(`INSERT INTO transactions (user_id, description, amount, category, spent_on, source)
+      SELECT u, d, a, c, s, 'csv' FROM unnest($1::int[], $2::text[], $3::numeric[], $4::text[], $5::date[]) AS r(u, d, a, c, s)`,
+      [rows.map(r => r.userId), rows.map(r => r.description), rows.map(r => r.amount), rows.map(r => r.category), rows.map(r => r.date)])).affectedRows;
+  },
+  // what duplicate detection compares: a user's transactions between two dates
+  async keysBetween(userId, from, to) {
+    await ready;
+    return (await db.query(`SELECT description, amount::float AS amount, to_char(spent_on, 'YYYY-MM-DD') AS "date" FROM transactions
+      WHERE user_id = $1 AND spent_on BETWEEN $2::date AND $3::date`, [userId, from, to])).rows;
   },
   async findById(id) {
     await ready;

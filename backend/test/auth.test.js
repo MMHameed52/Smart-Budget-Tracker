@@ -1,20 +1,7 @@
 // test/auth.test.js — run: npm test   (REPO=memory npm test runs the same checks on the in-memory store)
-const { test, before, after } = require("node:test");
+const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { app } = require("../app");
-
-let server, base;
-before(() => new Promise(r => { server = app.listen(0, () => { base = `http://localhost:${server.address().port}`; r(); }); }));
-after(() => server.close());
-
-async function call(path, { method = "GET", body, token } = {}) {
-  const headers = {};
-  if (body) headers["Content-Type"] = "application/json";
-  if (token) headers.Authorization = `Bearer ${token}`;
-  const res = await fetch(base + path, { method, headers, body: body && JSON.stringify(body) });
-  return { status: res.status, body: await res.json().catch(() => null) };
-}
-const login = async (email = "maria@example.com", password = "password123") => (await call("/api/auth/login", { method: "POST", body: { email, password } })).body.token;
+const { call, login } = require("./helpers");
 
 test("register returns a token that works, and never returns the password hash", async () => {
   const r = await call("/api/auth/register", { method: "POST", body: { name: "Test User", email: "Test@Example.com", password: "longenough" } });

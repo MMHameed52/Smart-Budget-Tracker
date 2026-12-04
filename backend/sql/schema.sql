@@ -21,6 +21,7 @@ CREATE TABLE transactions (
   description TEXT NOT NULL,
   amount      NUMERIC(10,2) NOT NULL CHECK (amount > 0),
   category    TEXT NOT NULL,                      -- set automatically when the client does not send one
+  source      TEXT NOT NULL DEFAULT 'manual' CHECK (source IN ('manual', 'csv')),
   spent_on    DATE NOT NULL DEFAULT current_date
 );
 

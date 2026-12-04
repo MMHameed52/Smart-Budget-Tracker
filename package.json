@@ -9,7 +9,7 @@
     "web": "node frontend/web/server.js",
     "agent": "node agent/server.js",
     "agent:cli": "node agent/cli.js",
-    "test": "NODE_ENV=test node --test backend/test/"
+    "test": "NODE_ENV=test node --test backend/test/*.test.js"
   },
   "license": "MIT",
   "engines": { "node": ">=22" },

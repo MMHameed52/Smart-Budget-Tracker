@@ -28,6 +28,7 @@ All routes except register and login need `Authorization: Bearer <token>` (401 w
 | `GET /api/users/:id/spending?month=YYYY-MM` | Spent vs. limit per category, with status `ok`, `warning`, `over` or `no_budget` |
 | `GET /api/transactions?category=&month=&from=&to=&limit=` | List transactions, newest first; `from`/`to` are inclusive `YYYY-MM-DD` dates |
 | `POST /api/transactions` | Add a transaction `{description, amount, category?, date?}`; category is auto-assigned if omitted; the response includes a `warning` when the budget is near or exceeded |
+| `POST /api/transactions/import` | CSV body (`text/csv`, max 1 MB) with columns `date, description, amount, category?` → `{imported, skipped, errors, warnings}`; rows already saved are skipped |
 | `PATCH /api/transactions/:id` | Change `description`, `amount`, `category` or `date`; returns the transaction and a fresh `warning`. 404 if it is not yours |
 | `DELETE /api/transactions/:id` | Delete a transaction: 204, or 404 if it does not exist or is not yours |
 | `GET /api/budgets`, `PUT /api/budgets` | List budgets; create or update `{category, limit}` |

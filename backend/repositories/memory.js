@@ -7,9 +7,9 @@ const users = [                                            // demo accounts, bot
 const publicUser = ({ id, name, email }) => ({ id, name, email });   // the hash never leaves the repository except via findByEmail
 const budgets = [{ id: 1, userId: 1, category: "groceries", limit: 400 }, { id: 2, userId: 1, category: "dining", limit: 150 }, { id: 3, userId: 1, category: "transport", limit: 120 }];
 const transactions = [
-  { id: 1, userId: 1, description: "Loblaws weekly shop", amount: 182.4, category: "groceries", date: month0 },
-  { id: 2, userId: 1, description: "Uber to campus", amount: 24.1, category: "transport", date: month0 },
-  { id: 3, userId: 1, description: "Pizza Nova", amount: 128, category: "dining", date: month0 },
+  { id: 1, userId: 1, description: "Loblaws weekly shop", amount: 182.4, category: "groceries", source: "manual", date: month0 },
+  { id: 2, userId: 1, description: "Uber to campus", amount: 24.1, category: "transport", source: "manual", date: month0 },
+  { id: 3, userId: 1, description: "Pizza Nova", amount: 128, category: "dining", source: "manual", date: month0 },
 ];
 let nextTx = 4;                                             // ids must not be reused after a delete
 const n = (v) => (v === undefined || v === null ? null : Number(v));
@@ -35,7 +35,9 @@ module.exports = {
       return transactions.filter(t => (!userId || t.userId === n(userId)) && (!category || t.category === category) && (!month || t.date.startsWith(month)) && (!from || t.date >= from) && (!to || t.date <= to))
         .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id).slice(0, limit);
     },
-    async create(t) { const row = { id: nextTx++, ...t, userId: Number(t.userId), date: t.date ?? new Date().toISOString().slice(0, 10) }; transactions.push(row); return row; },
+    async create(t) { const row = { id: nextTx++, ...t, userId: Number(t.userId), source: "manual", date: t.date ?? new Date().toISOString().slice(0, 10) }; transactions.push(row); return row; },
+    async createMany(rows) { for (const t of rows) transactions.push({ id: nextTx++, ...t, userId: Number(t.userId), source: "csv" }); return rows.length; },
+    async keysBetween(userId, from, to) { return transactions.filter(t => t.userId === Number(userId) && t.date >= from && t.date <= to); },
     async findById(id) { return transactions.find(t => t.id === Number(id)) ?? null; },
     async update(id, f) {
       const t = transactions.find(x => x.id === Number(id)); if (!t) return null;
