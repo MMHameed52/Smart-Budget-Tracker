@@ -7,6 +7,7 @@ const transactions = [
   { id: 2, userId: 1, description: "Uber to campus", amount: 24.1, category: "transport", date: month0 },
   { id: 3, userId: 1, description: "Pizza Nova", amount: 128, category: "dining", date: month0 },
 ];
+let nextTx = 4;                                             // ids must not be reused after a delete
 const n = (v) => (v === undefined || v === null ? null : Number(v));
 module.exports = {
   users: {
@@ -30,7 +31,14 @@ module.exports = {
       return transactions.filter(t => (!userId || t.userId === n(userId)) && (!category || t.category === category) && (!month || t.date.startsWith(month)) && (!from || t.date >= from) && (!to || t.date <= to))
         .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id).slice(0, limit);
     },
-    async create(t) { const row = { id: transactions.length + 1, ...t, userId: Number(t.userId), date: t.date ?? new Date().toISOString().slice(0, 10) }; transactions.push(row); return row; },
+    async create(t) { const row = { id: nextTx++, ...t, userId: Number(t.userId), date: t.date ?? new Date().toISOString().slice(0, 10) }; transactions.push(row); return row; },
+    async findById(id) { return transactions.find(t => t.id === Number(id)) ?? null; },
+    async update(id, f) {
+      const t = transactions.find(x => x.id === Number(id)); if (!t) return null;
+      for (const k of ["description", "amount", "category", "date"]) if (f[k] !== undefined) t[k] = f[k];
+      return t;
+    },
+    async remove(id) { const i = transactions.findIndex(t => t.id === Number(id)); if (i < 0) return false; transactions.splice(i, 1); return true; },
     async spendingByCategory(userId, month) {
       const sums = {};
       for (const t of transactions) if (t.userId === Number(userId) && t.date.startsWith(month)) sums[t.category] = (sums[t.category] ?? 0) + t.amount;

@@ -24,6 +24,8 @@ A web app that **tracks expenses, categorizes them automatically and warns users
 | `GET /api/users/:id/spending?month=YYYY-MM` | Spent vs. limit per category, with status `ok`, `warning`, `over` or `no_budget` |
 | `GET /api/transactions?userId=&category=&month=&from=&to=&limit=` | List transactions, newest first; `from`/`to` are inclusive `YYYY-MM-DD` dates |
 | `POST /api/transactions` | Add a transaction `{userId, description, amount, category?, date?}`; category is auto-assigned if omitted; the response includes a `warning` when the budget is near or exceeded |
+| `PATCH /api/transactions/:id` | Change `description`, `amount`, `category` or `date` (body also needs `userId` until login exists); returns the transaction and a fresh `warning`. 404 if it is not yours |
+| `DELETE /api/transactions/:id?userId=` | Delete a transaction: 204, or 404 if it does not exist or is not yours |
 | `GET /api/budgets?userId=`, `PUT /api/budgets` | List budgets; create or update `{userId, category, limit}` |
 
 ## Getting started

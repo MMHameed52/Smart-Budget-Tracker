@@ -20,6 +20,20 @@ module.exports = {
       VALUES ($1, $2, $3, $4, COALESCE($5::date, current_date)) RETURNING ${COLS}`,
       [t.userId, t.description, t.amount, t.category, t.date ?? null])).rows[0];
   },
+  async findById(id) {
+    await ready;
+    return (await db.query(`SELECT ${COLS} FROM transactions WHERE id = $1`, [id])).rows[0] ?? null;
+  },
+  async update(id, f) {                                       // only the fields that were sent change
+    await ready;
+    return (await db.query(`UPDATE transactions SET description = COALESCE($2, description), amount = COALESCE($3, amount),
+      category = COALESCE($4, category), spent_on = COALESCE($5::date, spent_on) WHERE id = $1 RETURNING ${COLS}`,
+      [id, f.description ?? null, f.amount ?? null, f.category ?? null, f.date ?? null])).rows[0] ?? null;
+  },
+  async remove(id) {
+    await ready;
+    return (await db.query("DELETE FROM transactions WHERE id = $1", [id])).affectedRows > 0;
+  },
   async spendingByCategory(userId, month) {
     await ready;
     return (await db.query(`SELECT category, SUM(amount)::float AS spent FROM transactions
