@@ -1,6 +1,10 @@
 // repositories/memory.js — same interfaces as the *.repo.pg.js files, no database (for tests, or week 1 of a project)
 const month0 = new Date().toISOString().slice(0, 10);
-const users = [{ id: 1, name: "Maria Chen", email: "maria@example.com" }, { id: 2, name: "Omar Ali", email: "omar@example.com" }];
+const users = [                                            // demo accounts, both with the password "password123"
+  { id: 1, name: "Maria Chen", email: "maria@example.com", passwordHash: "scrypt$e2wjaesyEYEelCnkwlsedg==$/1Gsawbya7g5rY5LwShWQgqJZWay7rUW7Xt4JBthIE3ZVo++ur/lBGqDtbc6+PsWQMl1XLJZppMaVLy+swEdEw==" },
+  { id: 2, name: "Omar Ali", email: "omar@example.com", passwordHash: "scrypt$gc+b28AOw1NhvECj1Nr1iw==$CmURn/ehgKZOxkxLShY439alFLAUzS284HelV7wYEx+O5Oytw6DC+BBC/nsleqsSX/91Iwly+eoWsy/l79mGxw==" },
+];
+const publicUser = ({ id, name, email }) => ({ id, name, email });   // the hash never leaves the repository except via findByEmail
 const budgets = [{ id: 1, userId: 1, category: "groceries", limit: 400 }, { id: 2, userId: 1, category: "dining", limit: 150 }, { id: 3, userId: 1, category: "transport", limit: 120 }];
 const transactions = [
   { id: 1, userId: 1, description: "Loblaws weekly shop", amount: 182.4, category: "groceries", date: month0 },
@@ -11,11 +15,11 @@ let nextTx = 4;                                             // ids must not be r
 const n = (v) => (v === undefined || v === null ? null : Number(v));
 module.exports = {
   users: {
-    async findAll() { return users; },
-    async findById(id) { return users.find(u => u.id === Number(id)) ?? null; },
+    async findById(id) { const u = users.find(u => u.id === Number(id)); return u ? publicUser(u) : null; },
+    async findByEmail(email) { return users.find(u => u.email === email) ?? null; },
     async create(u) {
       if (users.some(x => x.email === u.email)) { const e = new Error("duplicate email"); e.code = "23505"; throw e; }
-      const row = { id: users.length + 1, ...u }; users.push(row); return row;
+      const row = { id: users.length + 1, ...u }; users.push(row); return publicUser(row);
     },
   },
   budgets: {

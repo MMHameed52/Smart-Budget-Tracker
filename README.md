@@ -18,15 +18,19 @@ A web app that **tracks expenses, categorizes them automatically and warns users
 | `agent/` | LLM agent loop (`agent.js`) with budget tools in `tools.js` (`get_spending`, `list_transactions`, `set_budget`) and a model adapter in `model.js`. `set_budget` changes data, so it needs human approval. |
 
 ### API
+Every route except register and login needs `Authorization: Bearer <token>`; without a valid token the answer is `401`. The user always comes from the token, so a `userId` sent by the client is ignored, and other users' data is a `404`.
+
 | Method & path | What it does |
 |---------------|--------------|
-| `GET /api/users`, `POST /api/users` | List or register users |
-| `GET /api/users/:id/spending?month=YYYY-MM` | Spent vs. limit per category, with status `ok`, `warning`, `over` or `no_budget` |
-| `GET /api/transactions?userId=&category=&month=&from=&to=&limit=` | List transactions, newest first; `from`/`to` are inclusive `YYYY-MM-DD` dates |
-| `POST /api/transactions` | Add a transaction `{userId, description, amount, category?, date?}`; category is auto-assigned if omitted; the response includes a `warning` when the budget is near or exceeded |
-| `PATCH /api/transactions/:id` | Change `description`, `amount`, `category` or `date` (body also needs `userId` until login exists); returns the transaction and a fresh `warning`. 404 if it is not yours |
-| `DELETE /api/transactions/:id?userId=` | Delete a transaction: 204, or 404 if it does not exist or is not yours |
-| `GET /api/budgets?userId=`, `PUT /api/budgets` | List budgets; create or update `{userId, category, limit}` |
+| `POST /api/auth/register` | Create an account `{name, email, password}` (password 8+ characters): `201 {token, user}`, `409` if the email is taken |
+| `POST /api/auth/login` | `{email, password}`: `200 {token, user}`, or `401` for a wrong email or password. Tokens last 7 days |
+| `GET /api/auth/me` | The logged-in user `{id, name, email}` |
+| `GET /api/users/:id/spending?month=YYYY-MM` | Your spent vs. limit per category, with status `ok`, `warning`, `over` or `no_budget` (`:id` must be your own) |
+| `GET /api/transactions?category=&month=&from=&to=&limit=` | List transactions, newest first; `from`/`to` are inclusive `YYYY-MM-DD` dates |
+| `POST /api/transactions` | Add a transaction `{description, amount, category?, date?}`; category is auto-assigned if omitted; the response includes a `warning` when the budget is near or exceeded |
+| `PATCH /api/transactions/:id` | Change `description`, `amount`, `category` or `date`; returns the transaction and a fresh `warning`. 404 if it is not yours |
+| `DELETE /api/transactions/:id` | Delete a transaction: 204, or 404 if it does not exist or is not yours |
+| `GET /api/budgets`, `PUT /api/budgets` | List your budgets; create or update `{category, limit}` |
 
 ## Getting started
 Requires **Node.js 22+**.
@@ -39,8 +43,11 @@ npm run agent         # budget assistant on http://localhost:4000 (needs the API
 npm run agent:cli -- "Set my transport budget to 200" --approve
 npm run api:memory    # the same API with an in-memory store instead of a database
 npm run sql:demo      # run schema.sql and a few queries on their own
+npm test              # API tests (REPO=memory npm test for the in-memory store)
 ```
-Environment variables: `PORT` (API, default 3000), `WEB_ORIGIN` (allowed CORS origin, default `http://localhost:5173`), `BUDGET_API_URL` (where the agent finds the API, default `http://localhost:3000`).
+Demo accounts: `maria@example.com` and `omar@example.com`, both with the password `password123`.
+
+Environment variables: `AUTH_SECRET` (signs login tokens; required when `NODE_ENV=production`, otherwise a random one is made at startup), `PORT` (API, default 3000), `WEB_ORIGIN` (allowed CORS origin, default `http://localhost:5173`), `BUDGET_API_URL` (where the agent finds the API, default `http://localhost:3000`).
 
 ### Use a real model for the agent (free options)
 Without these variables the agent uses a scripted stand-in, so it runs with no key.

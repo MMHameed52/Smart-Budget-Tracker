@@ -7,8 +7,9 @@
     "api:memory": "REPO=memory node backend/server.js",
     "sql:demo": "node backend/sql/demo.js",
     "web": "node frontend/web/server.js",
-        "agent": "node agent/server.js",
-    "agent:cli": "node agent/cli.js"
+    "agent": "node agent/server.js",
+    "agent:cli": "node agent/cli.js",
+    "test": "NODE_ENV=test node --test backend/test/"
   },
   "license": "MIT",
   "engines": { "node": ">=22" },

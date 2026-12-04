@@ -3,8 +3,10 @@ DROP TABLE IF EXISTS transactions; DROP TABLE IF EXISTS budgets; DROP TABLE IF E
 
 CREATE TABLE users (
   id    SERIAL PRIMARY KEY,
-  name  TEXT NOT NULL,
-  email TEXT UNIQUE NOT NULL
+  name          TEXT NOT NULL,
+  email         TEXT UNIQUE NOT NULL,
+  password_hash TEXT NOT NULL,                    -- scrypt$<salt>$<hash>, never the password itself
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE TABLE budgets (
   id            SERIAL PRIMARY KEY,
@@ -22,7 +24,10 @@ CREATE TABLE transactions (
   spent_on    DATE NOT NULL DEFAULT current_date
 );
 
-INSERT INTO users (name, email) VALUES ('Maria Chen', 'maria@example.com'), ('Omar Ali', 'omar@example.com');
+-- demo accounts, both with the password "password123"
+INSERT INTO users (name, email, password_hash) VALUES
+  ('Maria Chen', 'maria@example.com', 'scrypt$e2wjaesyEYEelCnkwlsedg==$/1Gsawbya7g5rY5LwShWQgqJZWay7rUW7Xt4JBthIE3ZVo++ur/lBGqDtbc6+PsWQMl1XLJZppMaVLy+swEdEw=='),
+  ('Omar Ali',   'omar@example.com',  'scrypt$gc+b28AOw1NhvECj1Nr1iw==$CmURn/ehgKZOxkxLShY439alFLAUzS284HelV7wYEx+O5Oytw6DC+BBC/nsleqsSX/91Iwly+eoWsy/l79mGxw==');
 INSERT INTO budgets (user_id, category, monthly_limit) VALUES
   (1, 'groceries', 400), (1, 'dining', 150), (1, 'transport', 120), (2, 'groceries', 300);
 INSERT INTO transactions (user_id, description, amount, category, spent_on) VALUES
