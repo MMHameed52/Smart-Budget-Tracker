@@ -33,6 +33,7 @@ All routes except register and login need `Authorization: Bearer <token>` (401 w
 | `PATCH /api/transactions/:id` | Change `description`, `amount`, `category` or `date`; returns the transaction and a fresh `warning`. 404 if it is not yours |
 | `DELETE /api/transactions/:id` | Delete a transaction: 204, or 404 if it does not exist or is not yours |
 | `GET /api/budgets`, `PUT /api/budgets` | List budgets; create or update `{category, limit}` |
+| `GET /api/evaluation` | The categorizer's `evaluation/results.json`, unchanged; 404 until it exists |
 
 ## Getting started
 Requires **Node.js 22+**.
@@ -49,7 +50,7 @@ npm test              # API tests
 ```
 Demo login: `maria@example.com` / `password123`.
 
-Environment variables: `AUTH_SECRET` (signs login tokens; required in production), `PORT` (API, default 3000), `WEB_ORIGIN` (allowed CORS origin, default `http://localhost:5173`), `BUDGET_API_URL` (where the agent finds the API, default `http://localhost:3000`).
+Environment variables: `AUTH_SECRET` (signs login tokens; required in production), `EVALUATION_FILE` (default `evaluation/results.json`), `PORT` (API, default 3000), `WEB_ORIGIN` (allowed CORS origin, default `http://localhost:5173`), `BUDGET_API_URL` (where the agent finds the API, default `http://localhost:3000`).
 
 ### Use a real model for the agent (free options)
 Without these variables the agent uses a scripted stand-in, so it runs with no key.
