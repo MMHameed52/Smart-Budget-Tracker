@@ -26,6 +26,7 @@ All routes except register and login need `Authorization: Bearer <token>` (401 w
 | `POST /api/auth/login` | `{email, password}` → `{token, user}` |
 | `GET /api/auth/me` | The logged-in user |
 | `GET /api/users/:id/spending?month=YYYY-MM` | Spent vs. limit per category, with status `ok`, `warning`, `over` or `no_budget` |
+| `GET /api/dashboard/summary?month=YYYY-MM` | Month total, per-category `{spent, limit, percent, status, forecast, forecastOver}`, and the month-end forecast (spent ÷ days elapsed × days in month) |
 | `GET /api/transactions?category=&month=&from=&to=&limit=` | List transactions, newest first; `from`/`to` are inclusive `YYYY-MM-DD` dates |
 | `POST /api/transactions` | Add a transaction `{description, amount, category?, date?}`; category is auto-assigned if omitted; the response includes a `warning` when the budget is near or exceeded |
 | `POST /api/transactions/import` | CSV body (`text/csv`, max 1 MB) with columns `date, description, amount, category?` → `{imported, skipped, errors, warnings}`; rows already saved are skipped |

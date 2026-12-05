@@ -12,6 +12,7 @@ app.use("/api/auth", require("./routes/auth.routes"));                  // publi
 app.use("/api/users", requireAuth, require("./routes/users.routes"));   // everything else needs a token
 app.use("/api/transactions", requireAuth, require("./routes/transactions.routes"));
 app.use("/api/budgets", requireAuth, require("./routes/budgets.routes"));
+app.use("/api/dashboard", requireAuth, require("./routes/dashboard.routes"));
 app.use((req, res) => res.status(404).json({ error: "Resource not found" }));
 app.use((err, req, res, next) => {                       // Express 5 catches async throws
   res.status(err.status ?? 500).json({ error: err.status ? err.message : "server error" });
