@@ -1,5 +1,5 @@
 // backend/sql/demo.js — real PostgreSQL in your terminal with zero installs (PGlite = Postgres compiled to WASM)
-// Run: npm run sql:demo        (the same schema.sql works on a real Postgres: psql -f schema.sql)
+// Run: npm run sql:demo        (the same files work on a real Postgres: psql -f schema.sql -f seed.sql)
 const { PGlite } = require("@electric-sql/pglite");
 const fs = require("fs");
 const path = require("path");
@@ -7,6 +7,7 @@ const path = require("path");
 (async () => {
   const db = new PGlite();
   await db.exec(fs.readFileSync(path.join(__dirname, "schema.sql"), "utf8"));
+  await db.exec(fs.readFileSync(path.join(__dirname, "seed.sql"), "utf8"));
 
   console.log("1 JOIN — every transaction with the user's name:");
   console.table((await db.query(`SELECT u.name, t.description, t.amount::float AS amount, t.category

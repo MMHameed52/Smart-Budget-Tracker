@@ -12,11 +12,14 @@
     "test": "NODE_ENV=test node --test backend/test/*.test.js"
   },
   "license": "MIT",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.15",
     "cors": "^2.8.6",
     "express": "^5.3.0",
-    "morgan": "^1.12.1"
+    "morgan": "^1.12.1",
+    "pg": "^8.23.1"
   }
 }

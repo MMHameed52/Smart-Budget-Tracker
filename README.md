@@ -13,7 +13,7 @@ A web app that **tracks expenses, categorizes them automatically and warns users
 |--------|------|
 | `backend/` | Express API in layers: `routes → services → repositories → db`. Only repositories touch the database; `REPO=memory` swaps PostgreSQL for an in-memory store. CORS is on for the web page. |
 | `backend/services/` | Business rules: validation, automatic categorization (`categorizer.js`) and the budget warning (at 80% of a budget, and again when over). |
-| `backend/sql/` | PostgreSQL schema for `users`, `budgets` and `transactions`, sample queries and a runnable demo. |
+| `backend/sql/` | `schema.sql` (creates missing tables, never drops), `seed.sql` (demo data, loaded only into an empty database), sample queries and a runnable demo. |
 | `frontend/web/` | Browser UI: add expenses, set budgets, see spending vs. budget. Every call goes through one `request()` helper. |
 | `agent/` | LLM agent loop (`agent.js`) with budget tools in `tools.js` (`get_spending`, `list_transactions`, `set_budget`) and a model adapter in `model.js`. `set_budget` changes data, so it needs human approval. |
 
@@ -40,7 +40,7 @@ Requires **Node.js 22+**.
 
 ```bash
 npm install
-npm run api           # API on :3000 (PostgreSQL via PGlite, no install needed)
+npm run api           # API on :3000 (PGlite in memory, no install needed; set DATABASE_URL for a real PostgreSQL)
 npm run web           # web app on http://localhost:5173 (needs the API running)
 npm run agent         # budget assistant on http://localhost:4000 (needs the API running)
 npm run agent:cli -- "Set my transport budget to 200" --approve
@@ -50,7 +50,7 @@ npm test              # API tests
 ```
 Demo login: `maria@example.com` / `password123`.
 
-Environment variables: `AUTH_SECRET` (signs login tokens; required in production), `EVALUATION_FILE` (default `evaluation/results.json`), `PORT` (API, default 3000), `WEB_ORIGIN` (allowed CORS origin, default `http://localhost:5173`), `BUDGET_API_URL` (where the agent finds the API, default `http://localhost:3000`).
+Environment variables: `AUTH_SECRET` (signs login tokens; required in production), `DATABASE_URL` (PostgreSQL, e.g. RDS; data then survives restarts), `DATABASE_CA_FILE` (RDS certificate bundle for an encrypted connection), `EVALUATION_FILE` (default `evaluation/results.json`), `PORT` (API, default 3000), `WEB_ORIGIN` (allowed CORS origin, default `http://localhost:5173`), `BUDGET_API_URL` (where the agent finds the API, default `http://localhost:3000`).
 
 ### Use a real model for the agent (free options)
 Without these variables the agent uses a scripted stand-in, so it runs with no key.
