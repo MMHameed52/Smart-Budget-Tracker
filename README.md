@@ -12,7 +12,7 @@ A web app that **tracks expenses, categorizes them automatically and warns users
 | Folder | Role |
 |--------|------|
 | `backend/` | Express API in layers: `routes → services → repositories → db`. Only repositories touch the database; `REPO=memory` swaps PostgreSQL for an in-memory store. CORS is on for the web page. |
-| `backend/services/` | Business rules: validation, automatic categorization (`categorizer.js`) and the budget warning (at 80% of a budget, and again when over). |
+| `backend/services/` | Business rules: validation, automatic categorization (`categorizer.js`: the user's past corrections first, then the AI categorizer, falling back to keyword rules) and the budget warning (at 80% of a budget, and again when over). |
 | `backend/sql/` | `schema.sql` (creates missing tables, never drops), `seed.sql` (demo data, loaded only into an empty database), sample queries and a runnable demo. |
 | `frontend/web/` | Browser UI: add expenses, set budgets, see spending vs. budget. Every call goes through one `request()` helper. |
 | `agent/` | LLM agent loop (`agent.js`) with budget tools in `tools.js` (`get_spending`, `list_transactions`, `set_budget`) and a model adapter in `model.js`. `set_budget` changes data, so it needs human approval. |
@@ -33,6 +33,7 @@ All routes except register and login need `Authorization: Bearer <token>` (401 w
 | `PATCH /api/transactions/:id` | Change `description`, `amount`, `category` or `date`; returns the transaction and a fresh `warning`. 404 if it is not yours |
 | `DELETE /api/transactions/:id` | Delete a transaction: 204, or 404 if it does not exist or is not yours |
 | `GET /api/budgets`, `PUT /api/budgets` | List budgets; create or update `{category, limit}` |
+| `GET /api/categories` | The fixed category list; other categories are a 400 |
 | `GET /api/evaluation` | The categorizer's `evaluation/results.json`, unchanged; 404 until it exists |
 
 ## Getting started
@@ -50,7 +51,7 @@ npm test              # API tests
 ```
 Demo login: `maria@example.com` / `password123`.
 
-Environment variables: `AUTH_SECRET` (signs login tokens; required in production), `DATABASE_URL` (PostgreSQL, e.g. RDS; data then survives restarts), `DATABASE_CA_FILE` (RDS certificate bundle for an encrypted connection), `EVALUATION_FILE` (default `evaluation/results.json`), `PORT` (API, default 3000), `WEB_ORIGIN` (allowed CORS origin, default `http://localhost:5173`), `BUDGET_API_URL` (where the agent finds the API, default `http://localhost:3000`).
+Environment variables: `AUTH_SECRET` (signs login tokens; required in production), `DATABASE_URL` (PostgreSQL, e.g. RDS; data then survives restarts), `DATABASE_CA_FILE` (RDS certificate bundle for an encrypted connection), `CATEGORIZER_URL` (the AI categorizer, `POST {description}` → `{category}`; keyword rules when unset or failing), `CATEGORIZER_TIMEOUT_MS` (default 3000), `EVALUATION_FILE` (default `evaluation/results.json`), `PORT` (API, default 3000), `WEB_ORIGIN` (allowed CORS origin, default `http://localhost:5173`), `BUDGET_API_URL` (where the agent finds the API, default `http://localhost:3000`).
 
 ### Use a real model for the agent (free options)
 Without these variables the agent uses a scripted stand-in, so it runs with no key.

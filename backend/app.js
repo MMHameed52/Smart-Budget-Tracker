@@ -13,6 +13,7 @@ app.use("/api/users", requireAuth, require("./routes/users.routes"));   // every
 app.use("/api/transactions", requireAuth, require("./routes/transactions.routes"));
 app.use("/api/budgets", requireAuth, require("./routes/budgets.routes"));
 app.use("/api/dashboard", requireAuth, require("./routes/dashboard.routes"));
+app.use("/api/categories", requireAuth, require("./routes/categories.routes"));
 app.use("/api/evaluation", requireAuth, require("./routes/evaluation.routes"));
 app.use((req, res) => res.status(404).json({ error: "Resource not found" }));
 app.use((err, req, res, next) => {                       // Express 5 catches async throws

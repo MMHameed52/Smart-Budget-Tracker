@@ -2,6 +2,7 @@
 const { budgets, transactions } = require("../repositories");
 const users = require("./users.service");
 const { httpError } = require("./errors");
+const { isCategory, CATEGORIES } = require("./categorizer");
 const WARN_AT = 0.8;                                         // warn once 80% of a budget is used
 const currentMonth = () => new Date().toISOString().slice(0, 7);
 const round = (x) => Math.round(x * 100) / 100;
@@ -15,9 +16,10 @@ const service = {
   list: async (userId) => { await users.get(userId); return budgets.findByUser(userId); },
   set: async ({ userId, category, limit } = {}) => {
     await users.get(userId);
-    if (!category || typeof category !== "string") throw httpError(400, "category is required");
+    const name = typeof category === "string" ? category.toLowerCase().trim() : "";
+    if (!isCategory(name)) throw httpError(400, `category must be one of: ${CATEGORIES.join(", ")}`);
     if (!(Number(limit) > 0)) throw httpError(400, "limit must be a positive number");
-    return budgets.upsert({ userId: Number(userId), category: category.toLowerCase().trim(), limit: Number(limit) });
+    return budgets.upsert({ userId: Number(userId), category: name, limit: Number(limit) });
   },
   // spending vs. budget for each category in a month (default: this month)
   status: async (userId, month = currentMonth()) => {

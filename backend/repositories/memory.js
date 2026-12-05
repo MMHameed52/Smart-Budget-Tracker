@@ -11,6 +11,7 @@ const transactions = [
   { id: 2, userId: 1, description: "Uber to campus", amount: 24.1, category: "transport", source: "manual", date: month0 },
   { id: 3, userId: 1, description: "Pizza Nova", amount: 128, category: "dining", source: "manual", date: month0 },
 ];
+const corrections = [];
 let nextTx = 4;                                             // ids must not be reused after a delete
 const n = (v) => (v === undefined || v === null ? null : Number(v));
 module.exports = {
@@ -28,6 +29,14 @@ module.exports = {
       const hit = budgets.find(b => b.userId === Number(userId) && b.category === category);
       if (hit) { hit.limit = limit; return hit; }
       const row = { id: budgets.length + 1, userId: Number(userId), category, limit }; budgets.push(row); return row;
+    },
+  },
+  corrections: {
+    async find(userId, merchant) { return corrections.find(c => c.userId === Number(userId) && c.merchant === merchant) ?? null; },
+    async findByUser(userId) { return corrections.filter(c => c.userId === Number(userId)); },
+    async upsert({ userId, merchant, category }) {
+      const hit = corrections.find(c => c.userId === Number(userId) && c.merchant === merchant);
+      if (hit) hit.category = category; else corrections.push({ userId: Number(userId), merchant, category });
     },
   },
   transactions: {
