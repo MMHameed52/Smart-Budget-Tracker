@@ -22,6 +22,7 @@ All routes except register and login need `Authorization: Bearer <token>` (401 w
 
 | Method & path | What it does |
 |---------------|--------------|
+| `GET /`, `GET /api/health` | No login: `{name, status, database}`; 200 when the API and its database answer, 503 when the database does not |
 | `POST /api/auth/register` | `{name, email, password}` → `{token, user}` |
 | `POST /api/auth/login` | `{email, password}` → `{token, user}` |
 | `GET /api/auth/me` | The logged-in user |

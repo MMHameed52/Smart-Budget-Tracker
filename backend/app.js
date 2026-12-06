@@ -8,6 +8,7 @@ const app = express();
 if (process.env.NODE_ENV !== "test") app.use(morgan("dev"));
 app.use(cors({ origin: WEB_ORIGIN }));
 app.use(express.json());
+app.use(require("./routes/health.routes"));                             // public: GET / and GET /api/health
 app.use("/api/auth", require("./routes/auth.routes"));                  // public: register, login
 app.use("/api/users", requireAuth, require("./routes/users.routes"));   // everything else needs a token
 app.use("/api/transactions", requireAuth, require("./routes/transactions.routes"));
