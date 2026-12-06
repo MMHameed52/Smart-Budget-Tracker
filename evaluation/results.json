@@ -1,0 +1,726 @@
+{
+  "generatedAt": "2026-12-06T19:29:22.758Z",
+  "feature": "AI categorizer: bank-transaction description → one of 9 budget categories",
+  "model": {
+    "name": "openai/gpt-oss-120b",
+    "provider": "api.groq.com"
+  },
+  "testSet": {
+    "file": "evaluation/test_set.csv",
+    "size": 108,
+    "perCategory": {
+      "groceries": 12,
+      "dining": 12,
+      "transport": 12,
+      "rent": 12,
+      "utilities": 12,
+      "entertainment": 12,
+      "shopping": 12,
+      "health": 12,
+      "other": 12
+    }
+  },
+  "summary": {
+    "rules": {
+      "accuracy": 0.278,
+      "macroF1": 0.279,
+      "weightedF1": 0.279,
+      "invalid": 0
+    },
+    "ai": {
+      "accuracy": 0.88,
+      "macroF1": 0.879,
+      "weightedF1": 0.879,
+      "invalid": 0
+    },
+    "ai_with_rules": {
+      "accuracy": 0.88,
+      "macroF1": 0.879,
+      "weightedF1": 0.879,
+      "invalid": 0
+    }
+  },
+  "methods": {
+    "rules": {
+      "accuracy": 0.278,
+      "correct": 30,
+      "total": 108,
+      "macro": {
+        "precision": 0.59,
+        "recall": 0.278,
+        "f1": 0.279
+      },
+      "weightedF1": 0.279,
+      "invalid": 0,
+      "perCategory": {
+        "groceries": {
+          "precision": 0,
+          "recall": 0,
+          "f1": 0,
+          "support": 12
+        },
+        "dining": {
+          "precision": 1,
+          "recall": 0.167,
+          "f1": 0.286,
+          "support": 12
+        },
+        "transport": {
+          "precision": 0.667,
+          "recall": 0.167,
+          "f1": 0.267,
+          "support": 12
+        },
+        "rent": {
+          "precision": 1,
+          "recall": 0.5,
+          "f1": 0.667,
+          "support": 12
+        },
+        "utilities": {
+          "precision": 1,
+          "recall": 0.25,
+          "f1": 0.4,
+          "support": 12
+        },
+        "entertainment": {
+          "precision": 0.5,
+          "recall": 0.083,
+          "f1": 0.143,
+          "support": 12
+        },
+        "shopping": {
+          "precision": 1,
+          "recall": 0.333,
+          "f1": 0.5,
+          "support": 12
+        },
+        "health": {
+          "precision": 0,
+          "recall": 0,
+          "f1": 0,
+          "support": 12
+        },
+        "other": {
+          "precision": 0.141,
+          "recall": 1,
+          "f1": 0.247,
+          "support": 12
+        }
+      },
+      "confusionMatrix": {
+        "rows": "expected",
+        "columns": "predicted",
+        "labels": [
+          "groceries",
+          "dining",
+          "transport",
+          "rent",
+          "utilities",
+          "entertainment",
+          "shopping",
+          "health",
+          "other",
+          "invalid"
+        ],
+        "matrix": {
+          "groceries": {
+            "groceries": 0,
+            "dining": 0,
+            "transport": 0,
+            "rent": 0,
+            "utilities": 0,
+            "entertainment": 0,
+            "shopping": 0,
+            "health": 0,
+            "other": 12,
+            "invalid": 0
+          },
+          "dining": {
+            "groceries": 0,
+            "dining": 2,
+            "transport": 0,
+            "rent": 0,
+            "utilities": 0,
+            "entertainment": 0,
+            "shopping": 0,
+            "health": 0,
+            "other": 10,
+            "invalid": 0
+          },
+          "transport": {
+            "groceries": 0,
+            "dining": 0,
+            "transport": 2,
+            "rent": 0,
+            "utilities": 0,
+            "entertainment": 1,
+            "shopping": 0,
+            "health": 0,
+            "other": 9,
+            "invalid": 0
+          },
+          "rent": {
+            "groceries": 0,
+            "dining": 0,
+            "transport": 0,
+            "rent": 6,
+            "utilities": 0,
+            "entertainment": 0,
+            "shopping": 0,
+            "health": 0,
+            "other": 6,
+            "invalid": 0
+          },
+          "utilities": {
+            "groceries": 0,
+            "dining": 0,
+            "transport": 1,
+            "rent": 0,
+            "utilities": 3,
+            "entertainment": 0,
+            "shopping": 0,
+            "health": 0,
+            "other": 8,
+            "invalid": 0
+          },
+          "entertainment": {
+            "groceries": 0,
+            "dining": 0,
+            "transport": 0,
+            "rent": 0,
+            "utilities": 0,
+            "entertainment": 1,
+            "shopping": 0,
+            "health": 1,
+            "other": 10,
+            "invalid": 0
+          },
+          "shopping": {
+            "groceries": 1,
+            "dining": 0,
+            "transport": 0,
+            "rent": 0,
+            "utilities": 0,
+            "entertainment": 0,
+            "shopping": 4,
+            "health": 0,
+            "other": 7,
+            "invalid": 0
+          },
+          "health": {
+            "groceries": 1,
+            "dining": 0,
+            "transport": 0,
+            "rent": 0,
+            "utilities": 0,
+            "entertainment": 0,
+            "shopping": 0,
+            "health": 0,
+            "other": 11,
+            "invalid": 0
+          },
+          "other": {
+            "groceries": 0,
+            "dining": 0,
+            "transport": 0,
+            "rent": 0,
+            "utilities": 0,
+            "entertainment": 0,
+            "shopping": 0,
+            "health": 0,
+            "other": 12,
+            "invalid": 0
+          }
+        }
+      }
+    },
+    "ai": {
+      "accuracy": 0.88,
+      "correct": 95,
+      "total": 108,
+      "macro": {
+        "precision": 0.879,
+        "recall": 0.88,
+        "f1": 0.879
+      },
+      "weightedF1": 0.879,
+      "invalid": 0,
+      "perCategory": {
+        "groceries": {
+          "precision": 0.75,
+          "recall": 0.75,
+          "f1": 0.75,
+          "support": 12
+        },
+        "dining": {
+          "precision": 0.923,
+          "recall": 1,
+          "f1": 0.96,
+          "support": 12
+        },
+        "transport": {
+          "precision": 0.818,
+          "recall": 0.75,
+          "f1": 0.783,
+          "support": 12
+        },
+        "rent": {
+          "precision": 1,
+          "recall": 1,
+          "f1": 1,
+          "support": 12
+        },
+        "utilities": {
+          "precision": 1,
+          "recall": 0.917,
+          "f1": 0.957,
+          "support": 12
+        },
+        "entertainment": {
+          "precision": 0.833,
+          "recall": 0.833,
+          "f1": 0.833,
+          "support": 12
+        },
+        "shopping": {
+          "precision": 0.75,
+          "recall": 0.75,
+          "f1": 0.75,
+          "support": 12
+        },
+        "health": {
+          "precision": 0.923,
+          "recall": 1,
+          "f1": 0.96,
+          "support": 12
+        },
+        "other": {
+          "precision": 0.917,
+          "recall": 0.917,
+          "f1": 0.917,
+          "support": 12
+        }
+      },
+      "confusionMatrix": {
+        "rows": "expected",
+        "columns": "predicted",
+        "labels": [
+          "groceries",
+          "dining",
+          "transport",
+          "rent",
+          "utilities",
+          "entertainment",
+          "shopping",
+          "health",
+          "other",
+          "invalid"
+        ],
+        "matrix": {
+          "groceries": {
+            "groceries": 9,
+            "dining": 1,
+            "transport": 0,
+            "rent": 0,
+            "utilities": 0,
+            "entertainment": 0,
+            "shopping": 1,
+            "health": 0,
+            "other": 1,
+            "invalid": 0
+          },
+          "dining": {
+            "groceries": 0,
+            "dining": 12,
+            "transport": 0,
+            "rent": 0,
+            "utilities": 0,
+            "entertainment": 0,
+            "shopping": 0,
+            "health": 0,
+            "other": 0,
+            "invalid": 0
+          },
+          "transport": {
+            "groceries": 0,
+            "dining": 0,
+            "transport": 9,
+            "rent": 0,
+            "utilities": 0,
+            "entertainment": 2,
+            "shopping": 1,
+            "health": 0,
+            "other": 0,
+            "invalid": 0
+          },
+          "rent": {
+            "groceries": 0,
+            "dining": 0,
+            "transport": 0,
+            "rent": 12,
+            "utilities": 0,
+            "entertainment": 0,
+            "shopping": 0,
+            "health": 0,
+            "other": 0,
+            "invalid": 0
+          },
+          "utilities": {
+            "groceries": 0,
+            "dining": 0,
+            "transport": 1,
+            "rent": 0,
+            "utilities": 11,
+            "entertainment": 0,
+            "shopping": 0,
+            "health": 0,
+            "other": 0,
+            "invalid": 0
+          },
+          "entertainment": {
+            "groceries": 0,
+            "dining": 0,
+            "transport": 1,
+            "rent": 0,
+            "utilities": 0,
+            "entertainment": 10,
+            "shopping": 0,
+            "health": 1,
+            "other": 0,
+            "invalid": 0
+          },
+          "shopping": {
+            "groceries": 3,
+            "dining": 0,
+            "transport": 0,
+            "rent": 0,
+            "utilities": 0,
+            "entertainment": 0,
+            "shopping": 9,
+            "health": 0,
+            "other": 0,
+            "invalid": 0
+          },
+          "health": {
+            "groceries": 0,
+            "dining": 0,
+            "transport": 0,
+            "rent": 0,
+            "utilities": 0,
+            "entertainment": 0,
+            "shopping": 0,
+            "health": 12,
+            "other": 0,
+            "invalid": 0
+          },
+          "other": {
+            "groceries": 0,
+            "dining": 0,
+            "transport": 0,
+            "rent": 0,
+            "utilities": 0,
+            "entertainment": 0,
+            "shopping": 1,
+            "health": 0,
+            "other": 11,
+            "invalid": 0
+          }
+        }
+      }
+    },
+    "ai_with_rules": {
+      "accuracy": 0.88,
+      "correct": 95,
+      "total": 108,
+      "macro": {
+        "precision": 0.879,
+        "recall": 0.88,
+        "f1": 0.879
+      },
+      "weightedF1": 0.879,
+      "invalid": 0,
+      "perCategory": {
+        "groceries": {
+          "precision": 0.75,
+          "recall": 0.75,
+          "f1": 0.75,
+          "support": 12
+        },
+        "dining": {
+          "precision": 0.923,
+          "recall": 1,
+          "f1": 0.96,
+          "support": 12
+        },
+        "transport": {
+          "precision": 0.818,
+          "recall": 0.75,
+          "f1": 0.783,
+          "support": 12
+        },
+        "rent": {
+          "precision": 1,
+          "recall": 1,
+          "f1": 1,
+          "support": 12
+        },
+        "utilities": {
+          "precision": 1,
+          "recall": 0.917,
+          "f1": 0.957,
+          "support": 12
+        },
+        "entertainment": {
+          "precision": 0.833,
+          "recall": 0.833,
+          "f1": 0.833,
+          "support": 12
+        },
+        "shopping": {
+          "precision": 0.75,
+          "recall": 0.75,
+          "f1": 0.75,
+          "support": 12
+        },
+        "health": {
+          "precision": 0.923,
+          "recall": 1,
+          "f1": 0.96,
+          "support": 12
+        },
+        "other": {
+          "precision": 0.917,
+          "recall": 0.917,
+          "f1": 0.917,
+          "support": 12
+        }
+      },
+      "confusionMatrix": {
+        "rows": "expected",
+        "columns": "predicted",
+        "labels": [
+          "groceries",
+          "dining",
+          "transport",
+          "rent",
+          "utilities",
+          "entertainment",
+          "shopping",
+          "health",
+          "other",
+          "invalid"
+        ],
+        "matrix": {
+          "groceries": {
+            "groceries": 9,
+            "dining": 1,
+            "transport": 0,
+            "rent": 0,
+            "utilities": 0,
+            "entertainment": 0,
+            "shopping": 1,
+            "health": 0,
+            "other": 1,
+            "invalid": 0
+          },
+          "dining": {
+            "groceries": 0,
+            "dining": 12,
+            "transport": 0,
+            "rent": 0,
+            "utilities": 0,
+            "entertainment": 0,
+            "shopping": 0,
+            "health": 0,
+            "other": 0,
+            "invalid": 0
+          },
+          "transport": {
+            "groceries": 0,
+            "dining": 0,
+            "transport": 9,
+            "rent": 0,
+            "utilities": 0,
+            "entertainment": 2,
+            "shopping": 1,
+            "health": 0,
+            "other": 0,
+            "invalid": 0
+          },
+          "rent": {
+            "groceries": 0,
+            "dining": 0,
+            "transport": 0,
+            "rent": 12,
+            "utilities": 0,
+            "entertainment": 0,
+            "shopping": 0,
+            "health": 0,
+            "other": 0,
+            "invalid": 0
+          },
+          "utilities": {
+            "groceries": 0,
+            "dining": 0,
+            "transport": 1,
+            "rent": 0,
+            "utilities": 11,
+            "entertainment": 0,
+            "shopping": 0,
+            "health": 0,
+            "other": 0,
+            "invalid": 0
+          },
+          "entertainment": {
+            "groceries": 0,
+            "dining": 0,
+            "transport": 1,
+            "rent": 0,
+            "utilities": 0,
+            "entertainment": 10,
+            "shopping": 0,
+            "health": 1,
+            "other": 0,
+            "invalid": 0
+          },
+          "shopping": {
+            "groceries": 3,
+            "dining": 0,
+            "transport": 0,
+            "rent": 0,
+            "utilities": 0,
+            "entertainment": 0,
+            "shopping": 9,
+            "health": 0,
+            "other": 0,
+            "invalid": 0
+          },
+          "health": {
+            "groceries": 0,
+            "dining": 0,
+            "transport": 0,
+            "rent": 0,
+            "utilities": 0,
+            "entertainment": 0,
+            "shopping": 0,
+            "health": 12,
+            "other": 0,
+            "invalid": 0
+          },
+          "other": {
+            "groceries": 0,
+            "dining": 0,
+            "transport": 0,
+            "rent": 0,
+            "utilities": 0,
+            "entertainment": 0,
+            "shopping": 1,
+            "health": 0,
+            "other": 11,
+            "invalid": 0
+          }
+        }
+      }
+    }
+  },
+  "latency": {
+    "requests": 108,
+    "meanMs": 309,
+    "p50Ms": 288,
+    "p95Ms": 505,
+    "maxMs": 2452,
+    "note": "time for one model request, measured from this computer"
+  },
+  "cost": {
+    "requests": 108,
+    "avgInputTokens": 334,
+    "avgOutputTokens": 23,
+    "priceUsdPer1M": {
+      "input": 0.15,
+      "output": 0.6
+    },
+    "usdPer100Requests": 0.006388,
+    "note": "list price; Groq's free tier charges nothing within its limits"
+  },
+  "mistakes": [
+    {
+      "description": "[debit] BARNES & NOBLE 1410 OAK LN OAKLAND 94601-7974CA USA",
+      "expected": "other",
+      "ai": "shopping",
+      "rules": "other"
+    },
+    {
+      "description": "[debit] LUCKY #335",
+      "expected": "groceries",
+      "ai": "other",
+      "rules": "other"
+    },
+    {
+      "description": "[debit] MITSUWA 21311009",
+      "expected": "groceries",
+      "ai": "dining",
+      "rules": "other"
+    },
+    {
+      "description": "[debit] WALMART SUPERCENTER #0695",
+      "expected": "shopping",
+      "ai": "groceries",
+      "rules": "groceries"
+    },
+    {
+      "description": "[debit] PAYPAL *PYPL PRICELINE",
+      "expected": "transport",
+      "ai": "shopping",
+      "rules": "other"
+    },
+    {
+      "description": "[debit] wal-mart #0329",
+      "expected": "shopping",
+      "ai": "groceries",
+      "rules": "other"
+    },
+    {
+      "description": "[debit] WITHDRAWAL FROM AT&T GAS",
+      "expected": "utilities",
+      "ai": "transport",
+      "rules": "transport"
+    },
+    {
+      "description": "[debit] climbing gym 0836",
+      "expected": "entertainment",
+      "ai": "health",
+      "rules": "health"
+    },
+    {
+      "description": "[debit] PYPL*PIGGLY WIGGLY",
+      "expected": "groceries",
+      "ai": "shopping",
+      "rules": "other"
+    },
+    {
+      "description": "[debit] DRIVING RANGE 2359 MARKET AVE BROOKLYN 11201-4730NY USA",
+      "expected": "entertainment",
+      "ai": "transport",
+      "rules": "other"
+    },
+    {
+      "description": "[credit] WAL-MART #6103",
+      "expected": "shopping",
+      "ai": "groceries",
+      "rules": "other"
+    },
+    {
+      "description": "[debit] CARNIVAL CRUISE BOOKING 28797808",
+      "expected": "transport",
+      "ai": "entertainment",
+      "rules": "other"
+    },
+    {
+      "description": "[debit] Disney Cruise Booking 67253512",
+      "expected": "transport",
+      "ai": "entertainment",
+      "rules": "entertainment"
+    }
+  ]
+}
