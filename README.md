@@ -2,6 +2,8 @@
 
 A web app that **tracks expenses, categorizes them automatically and warns users before they go over budget.**
 
+**Live API:** http://52.14.120.226:3000 (AWS, us-east-2). Opening it shows `{"status":"ok", "database": …}`; every `/api/...` route except login needs a token (see [API](#api)).
+
 ## What it does
 - **Track expenses** – record transactions and review them by date, category or amount.
 - **Auto-categorize** – new transactions are assigned a category (groceries, rent, transport, …) without manual work.
@@ -65,6 +67,30 @@ LLM_BASE_URL=https://openrouter.ai/api/v1 LLM_API_KEY=sk-or-... LLM_MODEL=meta-l
 LLM_BASE_URL=http://localhost:11434/v1 LLM_API_KEY=ollama LLM_MODEL=llama3.1 npm run agent
 ```
 Keep keys in a `.env` file (git-ignored); never commit them.
+
+## Deploy on AWS
+The live API runs on one EC2 instance with an RDS PostgreSQL database, both in `us-east-2` on the AWS Free plan (usage comes out of the plan's credits).
+
+| Piece | Setup |
+|-------|-------|
+| EC2 `smart-budget-tracker` | `t4g.small`, Ubuntu 24.04, Node 22; security group `smart-budget-tracker-web` allows SSH from the owner's IP and port 3000 from anywhere |
+| RDS `smart-budget-tracker` | PostgreSQL 18, `db.t4g.micro`, 20 GB, single-AZ, encrypted, not public; security group `smart-budget-tracker-db` allows 5432 only from the EC2 security group |
+| API service | `systemd` unit `smart-budget-tracker` runs `node backend/server.js` as user `budget` from `/opt/smart-budget-tracker` |
+| Secrets | `/etc/smart-budget-tracker.env` (root only): `NODE_ENV=production`, `AUTH_SECRET`, `DATABASE_URL` (app user `budget_app`), `DATABASE_CA_FILE=/etc/ssl/certs/rds-global-bundle.pem`. The RDS admin password lives in Secrets Manager |
+
+Update the live API after pushing to `main`:
+```bash
+ssh -i ~/.ssh/smart-budget-tracker.pem ubuntu@52.14.120.226
+cd /opt/smart-budget-tracker && git pull && npm ci --omit=dev && sudo systemctl restart smart-budget-tracker
+sudo journalctl -u smart-budget-tracker -f     # logs
+```
+Tables are created on first start (`schema.sql` never drops anything); `seed.sql` adds the demo accounts only to an empty database.
+
+### Teardown (after the presentation)
+1. RDS: turn off deletion protection, then delete `smart-budget-tracker` with **no final snapshot** and automated backups deleted.
+2. EC2: terminate `smart-budget-tracker` (its disk is deleted with it).
+3. Delete the security groups `smart-budget-tracker-db` and `smart-budget-tracker-web`, the DB subnet group `smart-budget-tracker`, and the key pair `smart-budget-tracker`.
+4. Delete the budget `smart-budget-tracker-credit-use` last.
 
 ## Credits
 Starter code adapted from ITEC Lectures 08 and 10 demo kits.
