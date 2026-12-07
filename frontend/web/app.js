@@ -14,11 +14,11 @@ function status(message='',bad=false){$('status').textContent=message;$('status'
 function errorHandler(error){if(error.status===401){logout();$('auth-error').textContent='Please sign in again.';}else status(error.message,true);}
 async function busy(button, work){button.disabled=true;try{await work();}finally{button.disabled=false;}}
 async function openApp(user){const list=await api.request('/categories');setCategories(list);$('auth').hidden=true;$('shell').hidden=false;$('user-email').textContent=user.name+' · '+user.email;showPage('dashboard');}
-function logout(){if($('expense-dialog').open)$('expense-dialog').close();api.saveToken('');$('import-result').textContent='';$('search').value='';state.revision++;state.transactions=[];state.filteredTransactions=null;state.budgets=[];state.summary=null;state.evaluation=null;$('shell').hidden=true;$('auth').hidden=false;$('auth-form').reset();$('auth-error').textContent='';status();}
+function logout(){resetAssistant();if($('expense-dialog').open)$('expense-dialog').close();api.saveToken('');$('import-result').textContent='';$('search').value='';state.revision++;state.transactions=[];state.filteredTransactions=null;state.budgets=[];state.summary=null;state.evaluation=null;$('evaluation-content').replaceChildren();$('shell').hidden=true;$('auth').hidden=false;$('auth-form').reset();$('auth-error').textContent='';status();}
 $('logout').onclick=logout;window.addEventListener('session-expired',()=>{logout();$('auth-error').textContent='Session expired. Please sign in again.';});
 $('auth-toggle').onclick=()=>{state.register=!state.register;$('name-wrap').hidden=!state.register;$('auth-form').elements.name.disabled=!state.register;$('auth-form').elements.name.required=state.register;$('auth-title').textContent=state.register?'Create an account':'Welcome back';$('auth-submit').textContent=state.register?'Register':'Sign in';$('auth-toggle').textContent=state.register?'Already have an account? Sign in':'Create an account';$('auth-error').textContent='';};
 $('auth-form').onsubmit=event=>{event.preventDefault();busy($('auth-submit'),async()=>{try{const data=Object.fromEntries(new FormData(event.target));const result=await api.request(state.register?'/auth/register':'/auth/login',{method:'POST',body:data});api.saveToken(result.token);await openApp(result.user);}catch(e){$('auth-error').textContent=e.message;}});};
-function showPage(page){state.page=page;document.querySelectorAll('.page').forEach(el=>el.hidden=el.id!==page);document.querySelectorAll('[data-page]').forEach(el=>{el.classList.toggle('active',el.dataset.page===page);if(el.dataset.page===page)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});$('page-title').textContent={dashboard:'Dashboard',transactions:'Transactions',budgets:'Budgets',evaluation:'AI Evaluation'}[page];$('month-wrap').hidden=page==='evaluation'||page==='budgets';refresh();}
+function showPage(page){state.page=page;document.querySelectorAll('.page').forEach(el=>el.hidden=el.id!==page);document.querySelectorAll('[data-page]').forEach(el=>{el.classList.toggle('active',el.dataset.page===page);if(el.dataset.page===page)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});$('page-title').textContent={dashboard:'Dashboard',transactions:'Transactions',budgets:'Budgets',assistant:'AI Assistant',evaluation:'AI Evaluation'}[page];$('month-wrap').hidden=page==='budgets'||page==='assistant'||page==='evaluation';if(page!=='assistant')refresh();}
 $('nav').onclick=e=>{const button=e.target.closest('[data-page]');if(button)showPage(button.dataset.page);};document.querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>showPage(el.dataset.go));
 $('month').onchange=()=>{if($('month').value){state.month=$('month').value;refresh();}};
 async function refresh(){const rev=++state.revision;status('Loading…');try{const month=encodeURIComponent(state.month);if(state.page==='evaluation'){ $('evaluation-content').innerHTML=''; const evaluation=await api.request('/evaluation').catch(e=>{if(e.status===404)return null;throw e;});if(rev!==state.revision)return;state.evaluation=evaluation;renderEvaluation();}else{const [transactions,budgets,summary]=await Promise.all([api.request(`/transactions?month=${month}&limit=500`),api.request('/budgets'),api.request(`/dashboard/summary?month=${month}`)]);if(rev!==state.revision)return;Object.assign(state,{transactions,budgets,summary,filteredTransactions:null});if(state.page==='transactions'&&$('filter').value){const filtered=await api.request(`/transactions?month=${month}&limit=500&category=${encodeURIComponent($('filter').value)}`);if(rev!==state.revision)return;state.filteredTransactions=filtered;}renderDashboard();renderTransactions();renderBudgets();}status();}catch(e){if(rev===state.revision){if(state.page==='evaluation')$('evaluation-content').innerHTML='<article class="panel empty">Evaluation data could not be loaded.</article>';else ['summary','warnings','spending-chart','budget-progress','recent','transaction-table','budget-table'].forEach(id=>$(id).innerHTML='<p class="empty">Data could not be loaded.</p>');errorHandler(e);}}}
@@ -93,4 +93,85 @@ function renderEvaluation(){
   const failures=Array.isArray(r.mistakes)&&r.mistakes.length?table(['Description','Expected','AI prediction','Rules prediction'],r.mistakes.slice(0,3).map(m=>`<tr><td>${esc(m.description)}</td><td>${esc(m.expected)}</td><td>${esc(m.ai)}</td><td>${esc(m.rules)}</td></tr>`)):empty('No failure examples reported.');
   target.innerHTML=`<article class="panel"><h2>Evaluation results</h2><p class="muted">Model: ${esc(r.model?.name||'Not reported')}</p>${table(['Metric','Result'],rows.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`))}<h2>Accuracy comparison</h2>${bars}<p class="evaluation-notes">${esc(comparisonNote)}</p><h2>Per-category metrics</h2>${byCategory}<h2>F1 by category: AI vs. keyword rules</h2><p class="muted">F1 balances precision and recall. Each pair uses the same 0–100% scale.</p><div>${f1Chart}</div><h2>Confusion matrix heatmap</h2><p class="muted">Rows: actual categories. Columns: predicted categories. Darker cells represent higher counts.</p>${heatmap}<h2>Failure examples</h2>${failures}<details><summary>Raw evaluation results</summary><pre>${esc(JSON.stringify(r,null,2))}</pre></details></article>`;
 }
+
+// The assistant uses the authenticated SSE endpoint, not the JSON-only API helper.
+let assistantRun = null;
+let assistantPending = null;
+const assistantText = value => typeof value === 'string' ? value : JSON.stringify(value, null, 2) ?? '';
+function assistantEntry(title, value, bad=false){
+  const card=document.createElement('div'); card.className=bad?'warning':'notice'; card.style.marginBottom='0';
+  const heading=document.createElement('strong'); heading.textContent=title;
+  const detail=document.createElement('div'); detail.style.whiteSpace='pre-wrap'; detail.textContent=assistantText(value);
+  card.append(heading,detail); $('assistant-trace').append(card);
+}
+function assistantControls(){
+  const running=!!assistantRun;
+  $('assistant-ask').disabled=running;
+  $('assistant-goal').disabled=running;
+  $('assistant-approve').disabled=running||!assistantPending;
+  $('assistant-decline').disabled=running;
+  $('assistant-approval').hidden=!assistantPending;
+}
+function resetAssistant(){
+  if(assistantRun)assistantRun.abort();
+  assistantRun=null;assistantPending=null;
+  $('assistant-trace').replaceChildren();$('assistant-status').textContent='';
+  $('assistant-proposal').textContent='';$('assistant-form').reset();assistantControls();
+}
+// An SSE event may span multiple network chunks; decode and buffer until a blank line.
+async function readAssistantStream(body,onEvent){
+  if(!body)throw new Error('No response stream was received.');
+  const reader=body.getReader(),decoder=new TextDecoder();
+  let buffer='';
+  function dispatch(block){
+    let event='message';const data=[];
+    for(const line of block.split(/\r\n|\n|\r/)){
+      if(!line||line.startsWith(':'))continue;
+      const colon=line.indexOf(':');const key=colon<0?line:line.slice(0,colon);
+      let value=colon<0?'':line.slice(colon+1);if(value.startsWith(' '))value=value.slice(1);
+      if(key==='event')event=value;if(key==='data')data.push(value);
+    }
+    if(data.length)onEvent(event,JSON.parse(data.join('\n')));
+  }
+  function drain(){let match;while((match=buffer.match(/\r\n\r\n|\n\n|\r\r/))){const block=buffer.slice(0,match.index);buffer=buffer.slice(match.index+match[0].length);dispatch(block);}}
+  try{while(true){const {value,done}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});drain();}buffer+=decoder.decode();drain();if(buffer.trim())dispatch(buffer);}
+  finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+}
+async function runAssistant(goal,approve=false){
+  if(assistantRun)return;
+  goal=goal.trim();if(!goal||goal.length>500){$('assistant-status').textContent='Enter a goal of 1–500 characters.';return;}
+  const token=api.token;if(!token){logout();return;}
+  const controller=new AbortController();assistantRun=controller;assistantPending=null;
+  if(!approve)$('assistant-trace').replaceChildren();
+  else assistantEntry('Approved request','Running your goal again with budget-change permission.');
+  assistantControls();$('assistant-status').textContent='Working…';
+  let proposal=null,finished=false,failed=false;
+  try{
+    const response=await fetch(API_BASE+'/agent',{method:'POST',headers:{'Content-Type':'application/json','Accept':'text/event-stream','Authorization':`Bearer ${token}`},body:JSON.stringify({goal,approve}),signal:controller.signal});
+    if(!response.ok){const data=await response.json().catch(()=>null);if(response.status===401&&api.token===token){logout();$('auth-error').textContent='Session expired. Please sign in again.';return;}throw new Error(data?.error||(response.status===501?'The assistant is not enabled on the server yet.':`Request failed (${response.status}).`));}
+    if(!response.headers.get('content-type')?.includes('text/event-stream'))throw new Error('The server did not return an assistant event stream.');
+    await readAssistantStream(response.body,(event,data)=>{
+      if(assistantRun!==controller||api.token!==token)return;
+      switch(event){
+        case 'meta':if(data.brain)assistantEntry('Assistant started',data.brain);break;
+        case 'action':assistantEntry(`Step ${data.step??''} · ${data.name==='get_spending'?'Checking your spending':data.name==='list_transactions'?'Reviewing transactions':data.name==='set_budget'?'Preparing budget change':data.name??'Action'}`,data.args??{});break;
+        case 'observation':assistantEntry(data.result?.error?'Tool error':'Result',data.result??{},!!data.result?.error);break;
+        case 'needs_approval':proposal={goal,name:data.name,args:data.args};assistantEntry('Approval required',`${data.name}: ${assistantText(data.args)}`);break;
+        case 'answer':assistantEntry('Assistant reply',data.text??'');break;
+        case 'done':finished=true;break;
+        case 'error':failed=true;assistantEntry('Assistant error',data.message??'Unknown error',true);break;
+      }
+    });
+    if(assistantRun!==controller||api.token!==token)return;
+    if(failed){$('assistant-status').textContent='The assistant reported an error.';}
+    else if(!finished){$('assistant-status').textContent='The stream ended early. Check your budgets before trying again.';}
+    else if(proposal){assistantPending=proposal;const args=proposal.args??{};$('assistant-proposal').textContent=proposal.name==='set_budget'&&args.category&&Number.isFinite(Number(args.limit))?`Set ${args.category} budget to ${money(args.limit)}?`:`${proposal.name}: ${assistantText(args)}`;$('assistant-status').textContent='Waiting for your approval.';}
+    else $('assistant-status').textContent='Request complete.';
+  }catch(e){if(assistantRun===controller&&!controller.signal.aborted){assistantEntry('Request failed',e.message,true);$('assistant-status').textContent='Request failed.';}}
+  finally{if(assistantRun===controller){try{if(approve&&api.token===token)await refresh();}finally{if(assistantRun===controller){assistantRun=null;assistantControls();}}}}
+}
+$('assistant-form').onsubmit=e=>{e.preventDefault();if(!assistantRun)runAssistant($('assistant-goal').value);};
+$('assistant-approve').onclick=()=>{if(assistantPending&&!assistantRun){const goal=assistantPending.goal;runAssistant(goal,true);}};
+$('assistant-decline').onclick=()=>{if(assistantPending&&!assistantRun){assistantPending=null;$('assistant-status').textContent='Budget change not approved.';assistantControls();}};
+assistantControls();
 (async()=>{if(api.token){try{await openApp(await api.request('/auth/me'));}catch(e){logout();$('auth-error').textContent=e.message;}}})();
