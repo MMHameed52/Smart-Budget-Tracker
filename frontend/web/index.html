@@ -1,78 +1,13 @@
-<!doctype html><html><head><meta charset="utf-8"><title>Smart Budget Tracker</title>
-<style>
-body{font-family:system-ui;margin:24px;background:#F5EFE6;color:#2F3033}h1{color:#A0762E;margin:0 0 4px}.sub{color:#6E6E6E;margin:0 0 14px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:1000px}.card{background:#fff;border-radius:12px;padding:16px;box-shadow:0 1px 4px #0002}.wide{grid-column:1/-1}
-h2{margin:0 0 10px;font-size:16px}input,select,button{padding:9px;border:1px solid #ccc;border-radius:8px;font-size:14px}
-button{background:#1B2A41;color:#fff;border:0;cursor:pointer}form{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
-table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:6px 4px;border-bottom:1px solid #eee}
-.bar{background:#eee;border-radius:6px;height:10px;overflow:hidden}.bar>div{height:100%;background:#2E6E62}.warning .bar>div{background:#D9A21B}.over .bar>div{background:#B03A2E}
-#msg{max-width:1000px;padding:10px;border-radius:8px;margin-bottom:12px;display:none}#msg.warn{background:#FFF4D6;display:block}#msg.err{background:#FBE9E7;display:block}#msg.ok{background:#E3F4EE;display:block}
-</style></head><body>
-<h1>Smart Budget Tracker</h1><p class="sub">Tracks expenses, categorizes them automatically and warns you before you go over budget.</p>
-<div id="msg"></div>
-<div class="grid">
- <div class="card wide">User: <select id="user"></select> <span class="sub" id="month"></span></div>
- <div class="card"><h2>Add expense</h2>
-  <form id="txForm"><input id="desc" placeholder="Description (e.g. Starbucks)" required><input id="amount" type="number" step="0.01" min="0.01" placeholder="Amount" required style="width:100px">
-   <input id="cat" placeholder="Category (optional — auto)" style="width:170px"><button>Add</button></form></div>
- <div class="card"><h2>Set budget</h2>
-  <form id="bForm"><input id="bcat" placeholder="Category" required><input id="blimit" type="number" step="1" min="1" placeholder="Monthly limit" required style="width:130px"><button>Save</button></form></div>
- <div class="card"><h2>This month vs. budget</h2><table id="spend"></table></div>
- <div class="card"><h2>Recent transactions</h2><table id="txs"></table></div>
-</div>
-<script>
-const API = "http://localhost:3000";                       // in Vite this would be import.meta.env.VITE_API_URL
-const $ = (id) => document.getElementById(id);
-const say = (text, cls) => { const m = $("msg"); m.textContent = text; m.className = cls; };
-// ---- one helper for every call: method, header, stringify, res.ok, timeout, one try/catch ----
-async function request(path, { method = "GET", body } = {}) {
-  try {
-    const res = await fetch(API + path, {
-      method,
-      headers: body ? { "Content-Type": "application/json" } : {},
-      body: body ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.timeout(5000),                  // fetch has no timeout by default
-    });
-    const data = await res.json().catch(() => null);       // body may be empty or not JSON
-    if (!res.ok) throw new Error(data?.error ?? "HTTP " + res.status);   // 4xx/5xx do NOT reject by themselves
-    return data;
-  } catch (err) {
-    say(`Request failed (${method} ${path}): ${err.message}`, "err");    // network, CORS, timeout or HTTP error
-    throw err;
-  }
-}
-const row = (tbl, cells, cls) => { const tr = tbl.insertRow(); if (cls) tr.className = cls; cells.forEach(c => { const td = tr.insertCell(); c instanceof Node ? td.appendChild(c) : td.textContent = c; }); return tr; };
-const money = (n) => "$" + Number(n).toFixed(2);
-const uid = () => $("user").value;
-
-async function refresh() {
-  const [spending, txs] = await Promise.all([request(`/api/users/${uid()}/spending`), request(`/api/transactions?userId=${uid()}&limit=10`)]);
-  $("month").textContent = "Month: " + spending.month;
-  const s = $("spend"); s.innerHTML = "<tr><th>Category</th><th>Spent / Limit</th><th style='width:35%'>Used</th></tr>";
-  for (const c of spending.categories) {
-    const bar = document.createElement("div"); bar.className = "bar"; const fill = document.createElement("div"); fill.style.width = Math.min(c.percent ?? 0, 100) + "%"; bar.appendChild(fill);
-    row(s, [c.category, `${money(c.spent)} / ${c.limit == null ? "no budget" : money(c.limit)}`, bar], c.status);
-  }
-  const t = $("txs"); t.innerHTML = "<tr><th>Date</th><th>Description</th><th>Category</th><th>Amount</th></tr>";
-  for (const x of txs) row(t, [x.date, x.description, x.category, money(x.amount)]);
-}
-$("txForm").onsubmit = async (e) => {
-  e.preventDefault();
-  const r = await request("/api/transactions", { method: "POST", body: { userId: Number(uid()), description: $("desc").value, amount: Number($("amount").value), category: $("cat").value || undefined } }).catch(() => null);
-  if (!r) return;
-  say(r.warning ?? `Added to ${r.transaction.category}${r.autoCategorized ? " (auto-categorized)" : ""}.`, r.warning ? "warn" : "ok");
-  e.target.reset(); refresh();
-};
-$("bForm").onsubmit = async (e) => {
-  e.preventDefault();
-  const b = await request("/api/budgets", { method: "PUT", body: { userId: Number(uid()), category: $("bcat").value, limit: Number($("blimit").value) } }).catch(() => null);
-  if (!b) return;
-  say(`Budget for ${b.category} set to ${money(b.limit)}.`, "ok"); e.target.reset(); refresh();
-};
-$("user").onchange = refresh;
-(async () => {
-  const users = await request("/api/users").catch(() => []);
-  for (const u of users) $("user").add(new Option(u.name, u.id));
-  if (users.length) refresh();
-})();
-</script></body></html>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Smart Budget Tracker</title><link rel="stylesheet" href="styles.css"><script src="api.js" defer></script><script src="app.js" defer></script></head>
+<body>
+<section id="auth" class="auth"><div class="auth-card"><div class="brand"><span class="logo">B</span> Smart Budget Tracker</div><p class="eyebrow">PERSONAL FINANCE</p><h1 id="auth-title">Welcome back</h1><p class="muted">Stay on top of your spending, one transaction at a time.</p><form id="auth-form"><label id="name-wrap" hidden>Name<input name="name" autocomplete="name" disabled placeholder="Your name"></label><label>Email<input name="email" type="email" required autocomplete="email" placeholder="you@example.com"></label><label>Password<input name="password" type="password" required minlength="8" autocomplete="current-password" placeholder="At least 8 characters"></label><button class="primary" id="auth-submit">Sign in</button></form><p id="auth-error" class="error" role="alert"></p><button class="link" id="auth-toggle" type="button">Create an account</button><div id="demo-login" class="demo-hint">Demo account: maria@example.com / password123.</div></div></section>
+<div id="shell" class="shell" hidden><aside><div class="brand"><span class="logo">B</span><span>Smart Budget<br>Tracker</span></div><p class="nav-heading">WORKSPACE</p><nav id="nav"><button data-page="dashboard" class="active">▦ <span>Dashboard</span></button><button data-page="transactions">↔ <span>Transactions</span></button><button data-page="budgets">◎ <span>Budgets</span></button><button data-page="evaluation">▥ <span>AI Evaluation</span></button></nav><div class="sidebar-bottom"><p class="muted" id="user-email"></p><button id="logout" class="secondary">Sign out</button></div></aside>
+<main><header><div><p class="eyebrow">SMART BUDGET TRACKER</p><h1 id="page-title">Dashboard</h1></div><label id="month-wrap" class="month-label">Month<input type="month" id="month"></label></header><p id="status" class="status" role="status" hidden></p>
+<section id="dashboard" class="page"><p class="muted">Your monthly spending at a glance.</p><div class="cards" id="summary"></div><div id="warnings"></div><div class="two-col"><article class="panel"><div class="panel-head"><h2>Spending by category</h2><span class="muted">CAD</span></div><div id="spending-chart"></div></article><article class="panel"><h2>Category budgets</h2><div id="budget-progress"></div></article></div><article class="panel"><div class="panel-head"><h2>Recent transactions</h2><button class="link" data-go="transactions">View all →</button></div><div id="recent"></div></article></section>
+<section id="transactions" class="page" hidden><div class="panel-head"><p class="muted">Manage expenses and review automatic categories.</p><button class="primary" id="add-expense">+ Add expense</button></div><article class="panel"><div class="toolbar"><label>Search<input type="search" id="search" placeholder="Description"></label><label>Category<select id="filter"></select></label><button class="secondary" id="clear-filters">Clear filters</button></div><div id="transaction-table"></div></article><article class="panel"><h2>Import CSV</h2><p class="muted">Required columns: date, description, amount. Optional: category. Blank categories are assigned by the server.</p><form id="csv-form" class="toolbar"><label>CSV file<input type="file" name="file" accept=".csv,text/csv" required></label><button class="primary">Import transactions</button><a href="sample.csv" download>Sample CSV</a></form><div id="import-result" role="status"></div></article></section>
+<section id="budgets" class="page" hidden><p class="muted">Set a recurring monthly spending limit for each category.</p><article class="panel"><h2>Set category budget</h2><form id="budget-form" class="toolbar"><label>Category<select name="category" id="budget-category" required></select></label><label>Monthly limit (CAD)<input name="limit" type="number" min="0.01" step="0.01" required></label><button class="primary">Save budget</button></form></article><article class="panel"><h2>Monthly budgets</h2><div id="budget-table"></div></article></section>
+<section id="evaluation" class="page" hidden><p class="muted">Measured performance of the transaction categorization model.</p><div id="evaluation-content"></div></section>
+</main></div>
+<dialog id="expense-dialog"><form id="expense-form"><div class="panel-head"><h2 id="expense-title">Add expense</h2><button type="button" id="close-dialog" class="link" aria-label="Close">✕</button></div><label>Description<input name="description" required maxlength="200" placeholder="e.g. Walmart groceries"></label><label>Amount (CAD)<input name="amount" type="number" min="0.01" step="0.01" required></label><label>Date<input name="date" type="date" required></label><label>Category<select name="category" id="expense-category"></select></label><p id="expense-error" class="error" role="alert"></p><div class="actions"><button type="button" class="secondary" id="cancel-expense">Cancel</button><button class="primary">Save expense</button></div></form></dialog>
+</body></html>
