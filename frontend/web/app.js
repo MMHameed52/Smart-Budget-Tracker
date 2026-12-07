@@ -6,7 +6,7 @@ const colors = ['#28775b','#5da389','#e0a64f','#7b86bc','#c47c69','#87a7ce','#a4
 const money = value => new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD'}).format(Number(value)||0);
 const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today = () => {const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
-const state = {page:'dashboard', month:today().slice(0,7), transactions:[], filteredTransactions:null, budgets:[], summary:null, evaluation:null, editId:null, register:false, revision:0};
+const state = {page:'dashboard', month:today().slice(0,7), transactions:[], filteredTransactions:null, budgets:[], summary:null, editId:null, register:false, revision:0};
 const options = (first='') => first+categories.map(c=>`<option value="${esc(c)}">${esc(label(c))}</option>`).join('');
 $('month').value=state.month;
 function setCategories(list){categories=list; $('filter').innerHTML=options('<option value="">All categories</option>'); $('budget-category').innerHTML=options(); $('expense-category').innerHTML=options('<option value="">Auto — let server categorize</option>');}
@@ -14,14 +14,14 @@ function status(message='',bad=false){$('status').textContent=message;$('status'
 function errorHandler(error){if(error.status===401){logout();$('auth-error').textContent='Please sign in again.';}else status(error.message,true);}
 async function busy(button, work){button.disabled=true;try{await work();}finally{button.disabled=false;}}
 async function openApp(user){const list=await api.request('/categories');setCategories(list);$('auth').hidden=true;$('shell').hidden=false;$('user-email').textContent=user.name+' · '+user.email;showPage('dashboard');}
-function logout(){if($('expense-dialog').open)$('expense-dialog').close();api.saveToken('');$('import-result').textContent='';$('search').value='';state.revision++;state.transactions=[];state.filteredTransactions=null;state.budgets=[];state.summary=null;state.evaluation=null;$('shell').hidden=true;$('auth').hidden=false;$('auth-form').reset();$('auth-error').textContent='';status();}
+function logout(){if($('expense-dialog').open)$('expense-dialog').close();api.saveToken('');$('import-result').textContent='';$('search').value='';state.revision++;state.transactions=[];state.filteredTransactions=null;state.budgets=[];state.summary=null;$('shell').hidden=true;$('auth').hidden=false;$('auth-form').reset();$('auth-error').textContent='';status();}
 $('logout').onclick=logout;window.addEventListener('session-expired',()=>{logout();$('auth-error').textContent='Session expired. Please sign in again.';});
 $('auth-toggle').onclick=()=>{state.register=!state.register;$('name-wrap').hidden=!state.register;$('auth-form').elements.name.disabled=!state.register;$('auth-form').elements.name.required=state.register;$('auth-title').textContent=state.register?'Create an account':'Welcome back';$('auth-submit').textContent=state.register?'Register':'Sign in';$('auth-toggle').textContent=state.register?'Already have an account? Sign in':'Create an account';$('auth-error').textContent='';};
 $('auth-form').onsubmit=event=>{event.preventDefault();busy($('auth-submit'),async()=>{try{const data=Object.fromEntries(new FormData(event.target));const result=await api.request(state.register?'/auth/register':'/auth/login',{method:'POST',body:data});api.saveToken(result.token);await openApp(result.user);}catch(e){$('auth-error').textContent=e.message;}});};
-function showPage(page){state.page=page;document.querySelectorAll('.page').forEach(el=>el.hidden=el.id!==page);document.querySelectorAll('[data-page]').forEach(el=>{el.classList.toggle('active',el.dataset.page===page);if(el.dataset.page===page)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});$('page-title').textContent={dashboard:'Dashboard',transactions:'Transactions',budgets:'Budgets',evaluation:'AI Evaluation'}[page];$('month-wrap').hidden=page==='evaluation'||page==='budgets';refresh();}
+function showPage(page){state.page=page;document.querySelectorAll('.page').forEach(el=>el.hidden=el.id!==page);document.querySelectorAll('[data-page]').forEach(el=>{el.classList.toggle('active',el.dataset.page===page);if(el.dataset.page===page)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});$('page-title').textContent={dashboard:'Dashboard',transactions:'Transactions',budgets:'Budgets'}[page];$('month-wrap').hidden=page==='budgets';refresh();}
 $('nav').onclick=e=>{const button=e.target.closest('[data-page]');if(button)showPage(button.dataset.page);};document.querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>showPage(el.dataset.go));
 $('month').onchange=()=>{if($('month').value){state.month=$('month').value;refresh();}};
-async function refresh(){const rev=++state.revision;status('Loading…');try{const month=encodeURIComponent(state.month);if(state.page==='evaluation'){ $('evaluation-content').innerHTML=''; const evaluation=await api.request('/evaluation').catch(e=>{if(e.status===404)return null;throw e;});if(rev!==state.revision)return;state.evaluation=evaluation;renderEvaluation();}else{const [transactions,budgets,summary]=await Promise.all([api.request(`/transactions?month=${month}&limit=500`),api.request('/budgets'),api.request(`/dashboard/summary?month=${month}`)]);if(rev!==state.revision)return;Object.assign(state,{transactions,budgets,summary,filteredTransactions:null});if(state.page==='transactions'&&$('filter').value){const filtered=await api.request(`/transactions?month=${month}&limit=500&category=${encodeURIComponent($('filter').value)}`);if(rev!==state.revision)return;state.filteredTransactions=filtered;}renderDashboard();renderTransactions();renderBudgets();}status();}catch(e){if(rev===state.revision){if(state.page==='evaluation')$('evaluation-content').innerHTML='<article class="panel empty">Evaluation data could not be loaded.</article>';else ['summary','warnings','spending-chart','budget-progress','recent','transaction-table','budget-table'].forEach(id=>$(id).innerHTML='<p class="empty">Data could not be loaded.</p>');errorHandler(e);}}}
+async function refresh(){const rev=++state.revision;status('Loading…');try{const month=encodeURIComponent(state.month);const [transactions,budgets,summary]=await Promise.all([api.request(`/transactions?month=${month}&limit=500`),api.request('/budgets'),api.request(`/dashboard/summary?month=${month}`)]);if(rev!==state.revision)return;Object.assign(state,{transactions,budgets,summary,filteredTransactions:null});if(state.page==='transactions'&&$('filter').value){const filtered=await api.request(`/transactions?month=${month}&limit=500&category=${encodeURIComponent($('filter').value)}`);if(rev!==state.revision)return;state.filteredTransactions=filtered;}renderDashboard();renderTransactions();renderBudgets();status();}catch(e){if(rev===state.revision){['summary','warnings','spending-chart','budget-progress','recent','transaction-table','budget-table'].forEach(id=>$(id).innerHTML='<p class="empty">Data could not be loaded.</p>');errorHandler(e);}}}
 function empty(message){return `<p class="empty">${esc(message)}</p>`;}
 function table(headers,rows){return rows.length?`<div class="table-scroll"><table><thead><tr>${headers.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`:empty('No records to display.');}
 function renderDashboard(){
@@ -46,51 +46,4 @@ $('csv-form').onsubmit=e=>{e.preventDefault();busy(e.target.querySelector('butto
 function renderBudgets(){$('budget-table').innerHTML=table(['Category','Limit','Actions'],state.budgets.map(b=>`<tr><td>${esc(label(b.category))}</td><td>${money(b.limit)}</td><td><button class="table-action" data-budget="${esc(b.category)}">Edit</button></td></tr>`));}
 $('budget-table').onclick=e=>{const btn=e.target.closest('[data-budget]');if(btn){const b=state.budgets.find(x=>x.category===btn.dataset.budget);$('budget-form').elements.category.value=b.category;$('budget-form').elements.limit.value=b.limit;$('budget-form').elements.limit.focus();}};
 $('budget-form').onsubmit=e=>{e.preventDefault();busy(e.target.querySelector('button'),async()=>{try{const data=Object.fromEntries(new FormData(e.target));data.limit=Number(data.limit);await api.request('/budgets',{method:'PUT',body:data});e.target.reset();await refresh();}catch(e){errorHandler(e);}});};
-// Read the actual evaluation/results.json schema returned unchanged by GET /api/evaluation.
-function renderEvaluation(){
-  const r=state.evaluation, target=$('evaluation-content');
-  if(!r){target.innerHTML='<article class="panel"><h2>No evaluation results yet</h2><p class="muted">Actual results will appear here once available.</p></article>';return;}
-  const ai=r.methods?.ai, rules=r.methods?.rules;
-  const aiAccuracy=r.summary?.ai?.accuracy ?? ai?.accuracy;
-  const rulesAccuracy=r.summary?.rules?.accuracy ?? rules?.accuracy;
-  const aiF1=r.summary?.ai?.macroF1 ?? ai?.macro?.f1;
-  const rulesF1=r.summary?.rules?.macroF1 ?? rules?.macro?.f1;
-  const pct=x=>typeof x==='number'&&Number.isFinite(x)?`${(x*100).toFixed(1)}%`:'Not reported';
-  const val=x=>typeof x==='number'&&Number.isFinite(x)?String(x):'Not reported';
-  const cost=r.cost?.usdPer100Requests;
-  const rows=[
-    ['Test-set size',val(r.testSet?.size)],
-    ['AI accuracy',pct(aiAccuracy)],
-    ['Keyword rules accuracy',pct(rulesAccuracy)],
-    ['Macro precision',pct(ai?.macro?.precision)],
-    ['Macro recall',pct(ai?.macro?.recall)],
-    ['AI macro F1 score',pct(aiF1)],
-    ['Keyword rules macro F1 score',pct(rulesF1)],
-    ['Mean latency (ms)',val(r.latency?.meanMs)],
-    ['P95 latency (ms)',val(r.latency?.p95Ms)],
-    ['Cost per 100 requests (USD)',typeof cost==='number'&&Number.isFinite(cost)?`$${cost.toFixed(4)}`:'Not reported']
-  ];
-  const per=ai?.perCategory;
-  const byCategory=per&&typeof per==='object'?table(['Category','Precision','Recall','F1','Support'],Object.entries(per).map(([cat,v])=>`<tr><td>${esc(label(cat))}</td><td>${esc(pct(v?.precision))}</td><td>${esc(pct(v?.recall))}</td><td>${esc(pct(v?.f1))}</td><td>${esc(val(v?.support))}</td></tr>`)):empty('No per-category metrics reported.');
-  const cm=ai?.confusionMatrix, labels=cm?.labels;
-  // The backend stores rows by actual label, with each column keyed by predicted label.
-  // Sparse matrices can omit zero-count cells or the unused 'invalid' row.
-  const matrix=Array.isArray(labels)?labels.map(actual=>labels.map(predicted=>cm.matrix?.[actual]?.[predicted]??0)):[];
-  const valid=Array.isArray(labels)&&labels.length>0&&cm.matrix&&typeof cm.matrix==='object'&&
-    matrix.every((row,i)=>row.every(n=>Number.isInteger(n)&&n>=0)&&
-      (!Number.isInteger(per?.[labels[i]]?.support)||row.reduce((a,b)=>a+b,0)===per[labels[i]].support))&&
-    matrix.flat().reduce((a,b)=>a+b,0)===r.testSet?.size;
-  let heatmap=empty('Confusion matrix not reported or incomplete.');
-  if(valid){const max=Math.max(1,...matrix.flat());heatmap=`<div class="table-scroll"><table class="matrix"><thead><tr><th>Actual ↓ / Predicted →</th>${labels.map(l=>`<th>${esc(label(l))}</th>`).join('')}</tr></thead><tbody>${labels.map((l,i)=>`<tr><th scope="row">${esc(label(l))}</th>${matrix[i].map(n=>`<td style="background:rgba(40,119,91,${n/max*.85});color:${n/max>.6?'#fff':'#20352e'}">${n}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;}
-  const comparisons=[['AI model',aiAccuracy],['Keyword rules',rulesAccuracy]];
-  const bars=comparisons.map(([name,x])=>`<div class="progress-row"><div class="progress-label"><strong>${esc(name)}</strong><span>${esc(pct(x))}</span></div>${typeof x==='number'&&Number.isFinite(x)?`<div class="track"><div class="fill" style="width:${Math.min(100,Math.max(0,x*100))}%;background:${name==='AI model'?'#28775b':'#879c92'}"></div></div>`:''}</div>`).join('');
-  const difference=Number.isFinite(aiAccuracy)&&Number.isFinite(rulesAccuracy)?(aiAccuracy-rulesAccuracy)*100:null;
-  const comparisonNote=difference===null?'Accuracy comparison unavailable.':`The AI model ${difference>=0?'outperformed':'underperformed'} keyword rules by ${Math.abs(difference).toFixed(1)} percentage points on this test set.`;
-  // Two horizontal bars per category, using actual F1 values from both methods.
-  const groupCategories=[...new Set([...Object.keys(per||{}),...Object.keys(rules?.perCategory||{})])];
-  const f1Bar=(name,x,color)=>`<div style="display:grid;grid-template-columns:75px minmax(0,1fr) 80px;gap:8px;align-items:center;font-size:12px"><span>${esc(name)}</span><div class="track" style="height:12px" role="img" aria-label="${esc(name+' F1: '+pct(x))}">${Number.isFinite(x)?`<div class="fill" style="width:${Math.min(100,Math.max(0,x*100))}%;background:${color}"></div>`:''}</div><span style="text-align:right">${esc(pct(x))}</span></div>`;
-  const f1Chart=groupCategories.length?groupCategories.map(cat=>`<div class="progress-row"><strong>${esc(label(cat))}</strong>${f1Bar('AI',per?.[cat]?.f1,'#28775b')}${f1Bar('Rules',rules?.perCategory?.[cat]?.f1,'#879c92')}</div>`).join(''):empty('No category F1 results reported.');
-  const failures=Array.isArray(r.mistakes)&&r.mistakes.length?table(['Description','Expected','AI prediction','Rules prediction'],r.mistakes.slice(0,3).map(m=>`<tr><td>${esc(m.description)}</td><td>${esc(m.expected)}</td><td>${esc(m.ai)}</td><td>${esc(m.rules)}</td></tr>`)):empty('No failure examples reported.');
-  target.innerHTML=`<article class="panel"><h2>Evaluation results</h2><p class="muted">Model: ${esc(r.model?.name||'Not reported')}</p>${table(['Metric','Result'],rows.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`))}<h2>Accuracy comparison</h2>${bars}<p class="evaluation-notes">${esc(comparisonNote)}</p><h2>Per-category metrics</h2>${byCategory}<h2>F1 by category: AI vs. keyword rules</h2><p class="muted">F1 balances precision and recall. Each pair uses the same 0–100% scale.</p><div>${f1Chart}</div><h2>Confusion matrix heatmap</h2><p class="muted">Rows: actual categories. Columns: predicted categories. Darker cells represent higher counts.</p>${heatmap}<h2>Failure examples</h2>${failures}<details><summary>Raw evaluation results</summary><pre>${esc(JSON.stringify(r,null,2))}</pre></details></article>`;
-}
 (async()=>{if(api.token){try{await openApp(await api.request('/auth/me'));}catch(e){logout();$('auth-error').textContent=e.message;}}})();
