@@ -19,7 +19,10 @@ router.post("/", async (req, res) => {
     emit("done", { audit: result.audit.length, pending: result.pendingApproval ?? null });
   } catch (err) {
     console.error("agent run failed:", err);
-    emit("error", { message: "the assistant failed; try again" });   // details stay in the server log
+    // details stay in the server log; the free LLM tier allows about 8000 tokens a minute, so say when that is the cause
+    emit("error", { message: /HTTP 429/.test(err.message)
+      ? "the AI is busy (free-tier rate limit); try again in a minute"
+      : "the assistant failed; try again" });
   } finally { release(); res.end(); }
 });
 module.exports = router;

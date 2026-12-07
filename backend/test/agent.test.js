@@ -96,6 +96,16 @@ test("an empty-string argument means the default, not an error", async () => {
   } finally { stub.runAgent = original; }
 });
 
+test("a model rate limit says to try again in a minute; other failures stay generic", async () => {
+  const original = stub.runAgent, token = await login();
+  try {
+    stub.runAgent = async () => { throw new Error('LLM HTTP 429: {"error":{"message":"Rate limit reached"}}'); };
+    assert.match((await stream(token, { goal: "hi" })).events.find(e => e.event === "error").data.message, /busy.*try again in a minute/);
+    stub.runAgent = async () => { throw new Error("LLM HTTP 400: secret details"); };
+    assert.equal((await stream(token, { goal: "hi" })).events.find(e => e.event === "error").data.message, "the assistant failed; try again");
+  } finally { stub.runAgent = original; }
+});
+
 test("401 without a token, 400 for a missing or long goal, 501 until agent.js accepts tools", async () => {
   const token = await login();
   assert.equal((await ask(null, { goal: "hi" })).status, 401);

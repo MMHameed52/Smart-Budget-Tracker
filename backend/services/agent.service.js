@@ -21,7 +21,13 @@ function toolsFor(userId) {
     list_transactions: ({ category, month, limit }) => transactions.list({ userId, category, month, limit }),
     set_budget: ({ category, limit }) => budgets.set({ userId, category, limit }),
   };
-  return load().tools.tools.map(def => ({ ...def, run: async (args) => {
+  // the model does not know today's date: without it, it guesses a month (2023-11) or sends month: null, which
+  // Groq rejects before the tool runs. Each description says what "this month" is and to leave month out for it.
+  const thisMonth = new Date().toISOString().slice(0, 7);
+  const dated = (def) => "month" in (def.parameters?.properties ?? {})
+    ? `${def.description} Today is ${new Date().toISOString().slice(0, 10)}. For the current month (${thisMonth}) leave month out; never send null or an empty string.`
+    : def.description;
+  return load().tools.tools.map(def => ({ ...def, description: dated(def), run: async (args) => {
     if (!runs[def.name]) return { error: `tool ${def.name} is not available in the API` };
     // models often send "" for an optional argument (month: ""): treat it as not given, so it means the default
     const given = Object.fromEntries(Object.entries(args ?? {}).filter(([, v]) => v !== ""));
