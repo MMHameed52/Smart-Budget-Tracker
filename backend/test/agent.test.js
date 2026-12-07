@@ -81,6 +81,21 @@ test("tool errors come back as observations; the tool definitions are agent/'s",
   assert.deepEqual(tools.map(t => t.name), ["get_spending", "list_transactions", "set_budget"]);
 });
 
+test("an empty-string argument means the default, not an error", async () => {
+  const original = stub.runAgent;
+  stub.runAgent = async (goal, { emit, tools }) => {
+    const r = await tools.find(t => t.name === "get_spending").run({ month: "" });
+    emit("observation", { result: r });
+    return { audit: [r] };
+  };
+  try {
+    const r = await stream(await login(), { goal: "how am I doing?" });
+    const result = r.events.find(e => e.event === "observation").data.result;
+    assert.equal(result.error, undefined);
+    assert.match(result.month, /^\d{4}-\d{2}$/);
+  } finally { stub.runAgent = original; }
+});
+
 test("401 without a token, 400 for a missing or long goal, 501 until agent.js accepts tools", async () => {
   const token = await login();
   assert.equal((await ask(null, { goal: "hi" })).status, 401);

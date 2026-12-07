@@ -23,7 +23,9 @@ function toolsFor(userId) {
   };
   return load().tools.tools.map(def => ({ ...def, run: async (args) => {
     if (!runs[def.name]) return { error: `tool ${def.name} is not available in the API` };
-    try { return await runs[def.name](args); }
+    // models often send "" for an optional argument (month: ""): treat it as not given, so it means the default
+    const given = Object.fromEntries(Object.entries(args ?? {}).filter(([, v]) => v !== ""));
+    try { return await runs[def.name](given); }
     catch (err) { if (!err.status) console.error("agent tool failed:", err); return { error: err.status ? err.message : "server error" }; }   // errors are observations
   } }));
 }

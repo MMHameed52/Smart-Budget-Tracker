@@ -51,6 +51,6 @@ Methods: `ai` (the model alone; an unusable reply counts as wrong), `ai_with_rul
 
 ## Use it in the app
 ```bash
-node agent/categorizer-server.js                                       # same 3 LLM_ variables set; listens on :4100
-CATEGORIZER_URL=http://localhost:4100/api/categorize npm run api       # new transactions without a category now say categorizedBy "ai"
+node agent/categorizer-server.js                                       # same 3 LLM_ variables set; listens on 127.0.0.1:4100 only
+CATEGORIZER_URL=http://127.0.0.1:4100/api/categorize npm run api       # new transactions without a category now say categorizedBy "ai"
 ```
