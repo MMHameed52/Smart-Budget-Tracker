@@ -38,14 +38,18 @@ async function api(path, options = {}) {
 const qs = (o) => new URLSearchParams(Object.entries(o).filter(([, v]) => v !== undefined)).toString();
 const userId = async () => (session ?? await login()).user.id;
 
+// An optional argument may also be null: models such as gpt-oss send null for "not given", and Groq rejects a tool call
+// that does not match the schema before our code sees it. agent.js drops null and "" arguments, so null means the default.
+const optional = (spec) => ({ ...spec, type: [spec.type, "null"], ...(spec.enum && { enum: [...spec.enum, null] }) });
+
 const tools = [
   { name: "get_spending", sideEffect: false,
     description: "The user's spending vs. budget per category in a month (default: this month). Each category has spent, limit, remaining, percent and status ok|warning|over|no_budget.",
-    parameters: { type: "object", properties: { month: { type: "string", description: "YYYY-MM" } }, required: [] },
+    parameters: { type: "object", properties: { month: optional({ type: "string", description: "YYYY-MM; leave out for this month" }) }, required: [] },
     run: async ({ month }) => { try { return await api(`/api/users/${await userId()}/spending?${qs({ month })}`); } catch (err) { return { error: err.message }; } } },
   { name: "list_transactions", sideEffect: false,
     description: "The user's recent transactions, newest first. Optionally filter by category and month.",
-    parameters: { type: "object", properties: { category: { type: "string", enum: CATEGORIES }, month: { type: "string", description: "YYYY-MM" }, limit: { type: "integer" } }, required: [] },
+    parameters: { type: "object", properties: { category: optional({ type: "string", enum: CATEGORIES }), month: optional({ type: "string", description: "YYYY-MM" }), limit: optional({ type: "integer" }) }, required: [] },
     run: ({ category, month, limit }) => api(`/api/transactions?${qs({ category, month, limit })}`) },
   { name: "set_budget", sideEffect: true,
     description: "Create or change the user's monthly budget for a category. Changes saved data: needs human approval.",
@@ -54,12 +58,15 @@ const tools = [
 ];
 // what the model is shown (OpenAI-compatible "function" tools) — never the run() code
 const toolSpecs = tools.map(t => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.parameters } }));
+// null or "" for an argument means "not given": drop it, so the tool uses its default (agent.js does this before validate and run)
+const cleanArgs = (args) => Object.fromEntries(Object.entries(args ?? {}).filter(([, v]) => v !== null && v !== ""));
 // a minimal argument validator: required keys present, of the declared type and in the enum if there is one (never trust model output blindly)
 function validate(tool, args) {
   for (const k of tool.parameters.required) if (!(k in args)) return `missing argument "${k}"`;
   for (const [k, v] of Object.entries(args)) { const spec = tool.parameters.properties[k]; if (!spec) return `unknown argument "${k}"`;
-    if (spec.type === "integer" ? !Number.isInteger(v) : typeof v !== spec.type) return `argument "${k}" must be ${spec.type}`;
-    if (spec.enum && !spec.enum.includes(v)) return `argument "${k}" must be one of: ${spec.enum.join(", ")}`; }
+    const type = [spec.type].flat().find(t => t !== "null");                      // ["string", "null"] → "string" (null was already dropped)
+    if (type === "integer" ? !Number.isInteger(v) : typeof v !== type) return `argument "${k}" must be ${type}`;
+    if (spec.enum && !spec.enum.includes(v)) return `argument "${k}" must be one of: ${spec.enum.filter(e => e !== null).join(", ")}`; }
   return null;
 }
-module.exports = { tools, toolSpecs, validate, sent, CATEGORIES };
+module.exports = { tools, toolSpecs, validate, cleanArgs, sent, CATEGORIES };
