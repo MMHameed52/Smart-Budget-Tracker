@@ -41,26 +41,56 @@ $('search').oninput=renderTransactions;$('filter').onchange=refresh;$('clear-fil
 function expenseDialog(transaction){state.editId=transaction?.id??null;const form=$('expense-form');form.reset();$('expense-title').textContent=transaction?'Edit expense':'Add expense';$('expense-category').innerHTML=options(transaction?'':'<option value="">Auto — let server categorize</option>');form.elements.date.value=transaction?.date||(state.month===today().slice(0,7)?today():`${state.month}-01`);if(transaction){for(const key of ['amount','description','category'])form.elements[key].value=transaction[key]??'';}$('expense-error').textContent='';$('expense-dialog').showModal();}
 $('add-expense').onclick=()=>expenseDialog();$('close-dialog').onclick=$('cancel-expense').onclick=()=>$('expense-dialog').close();
 $('transaction-table').onclick=async e=>{const edit=e.target.closest('[data-edit]'),del=e.target.closest('[data-delete]');if(edit)expenseDialog(state.transactions.find(t=>String(t.id)===edit.dataset.edit));if(del&&confirm('Delete this expense?'))await busy(del,async()=>{try{await api.request(`/transactions/${encodeURIComponent(del.dataset.delete)}`,{method:'DELETE'});await refresh();}catch(e){errorHandler(e);}});};
-$('expense-form').onsubmit=e=>{e.preventDefault();const button=e.target.querySelector('[type=submit],button.primary');busy(button,async()=>{try{const data=Object.fromEntries(new FormData(e.target));data.amount=Number(data.amount);if(!data.category)delete data.category;const result=await api.request(state.editId===null?'/transactions':`/transactions/${encodeURIComponent(state.editId)}`,{method:state.editId===null?'POST':'PATCH',body:data});$('expense-dialog').close();state.month=data.date.slice(0,7);$('month').value=state.month;await refresh();if(api.token)status(result.warning||`Expense saved in ${label(result.transaction.category)}${result.categorizedBy?' ('+result.categorizedBy+')':''}.`);}catch(e){if(e.status!==401)$('expense-error').textContent=e.message;}});};
+$('expense-form').onsubmit=e=>{e.preventDefault();const button=e.target.querySelector('[type=submit],button.primary');busy(button,async()=>{try{const data=Object.fromEntries(new FormData(e.target));data.amount=Number(data.amount);if(!data.category)delete data.category;const result=await api.request(state.editId===null?'/transactions':`/transactions/${encodeURIComponent(state.editId)}`,{method:state.editId===null?'POST':'PATCH',body:data});$('expense-dialog').close();state.month=data.date.slice(0,7);$('month').value=state.month;await refresh();if(api.token)status(`${result.warning?result.warning+' ':''}Expense saved in ${label(result.transaction.category)}${result.categorizedBy==='ai'?' (categorized by AI)':result.categorizedBy?' ('+result.categorizedBy+')':''}.`);}catch(e){if(e.status!==401)$('expense-error').textContent=e.message;}});};
 $('csv-form').onsubmit=e=>{e.preventDefault();busy(e.target.querySelector('button'),async()=>{try{const result=await api.request('/transactions/import',{method:'POST',body:e.target.elements.file.files[0],headers:{'Content-Type':'text/csv'}});$('import-result').innerHTML=`<strong>Imported ${esc(result.imported)} · Skipped ${esc(result.skipped)} · Errors ${result.errors.length}</strong>${result.errors.map(x=>`<p class="error">Row ${esc(x.row)}: ${esc(x.reason)}</p>`).join('')}${result.warnings.map(w=>`<p class="warning">${esc(w)}</p>`).join('')}`;e.target.reset();await refresh();}catch(e){errorHandler(e);}});};
 function renderBudgets(){$('budget-table').innerHTML=table(['Category','Limit','Actions'],state.budgets.map(b=>`<tr><td>${esc(label(b.category))}</td><td>${money(b.limit)}</td><td><button class="table-action" data-budget="${esc(b.category)}">Edit</button></td></tr>`));}
 $('budget-table').onclick=e=>{const btn=e.target.closest('[data-budget]');if(btn){const b=state.budgets.find(x=>x.category===btn.dataset.budget);$('budget-form').elements.category.value=b.category;$('budget-form').elements.limit.value=b.limit;$('budget-form').elements.limit.focus();}};
 $('budget-form').onsubmit=e=>{e.preventDefault();busy(e.target.querySelector('button'),async()=>{try{const data=Object.fromEntries(new FormData(e.target));data.limit=Number(data.limit);await api.request('/budgets',{method:'PUT',body:data});e.target.reset();await refresh();}catch(e){errorHandler(e);}});};
-// Omar's API returns results.json unchanged. The exact final schema is not yet available.
-// Accept a few common naming conventions, and show unrecognized fields as raw JSON rather than inventing data.
+// Read the actual evaluation/results.json schema returned unchanged by GET /api/evaluation.
 function renderEvaluation(){
   const r=state.evaluation, target=$('evaluation-content');
-  if(!r){target.innerHTML='<article class="panel"><h2>No evaluation results yet</h2><p class="muted">The evaluation teammate has not published results.json. Actual results will appear here once available.</p>'+table(['Metric','Result'],['Test-set size','Precision','Recall','F1 score','Latency','Cost per 100 requests'].map(m=>`<tr><td>${m}</td><td>Pending</td></tr>`))+'<h2>Confusion matrix</h2><p class="empty">Awaiting actual evaluation results.</p></article>';return;}
-  const m=r.metrics||r.overall||r;
-  const pct=x=>typeof x==='number'&&Number.isFinite(x)?(x>=0&&x<=1?`${(x*100).toFixed(1)}%`:String(x)):'Not reported';
-  const val=x=>x==null?'Not reported':String(x);
-  const rows=[['Test-set size',val(r.n??r.testSize??r.test_set_size??m.n)],['Accuracy',pct(m.accuracy)],['Precision',pct(m.precision??m.macroPrecision??m.precision_macro)],['Recall',pct(m.recall??m.macroRecall??m.recall_macro)],['F1 score',pct(m.f1??m.f1Score??m.f1_macro)],['Average latency (ms)',val(m.latencyMs??m.avgLatencyMs??m.latency_ms??r.latencyMs)],['Cost per 100 requests',val(m.costPer100??m.cost_per_100??r.costPer100)]];
-  const per=r.perCategory??r.per_category;let byCategory='';
-  if(per&&typeof per==='object'&&!Array.isArray(per))byCategory=table(['Category','Precision','Recall','F1'],Object.entries(per).map(([cat,v])=>`<tr><td>${esc(label(cat))}</td><td>${esc(pct(v?.precision))}</td><td>${esc(pct(v?.recall))}</td><td>${esc(pct(v?.f1))}</td></tr>`));
-  const cm=r.confusionMatrix??r.confusion_matrix??r.matrix;const labels=r.labels??cm?.labels??r.categories;const matrix=Array.isArray(cm)?cm:cm?.matrix;
-  const valid=Array.isArray(labels)&&labels.length>0&&Array.isArray(matrix)&&matrix.length===labels.length&&matrix.every(row=>Array.isArray(row)&&row.length===labels.length&&row.every(x=>typeof x==='number'&&Number.isFinite(x)&&x>=0));
-  let heatmap=empty('No supported confusion matrix format reported yet.');
+  if(!r){target.innerHTML='<article class="panel"><h2>No evaluation results yet</h2><p class="muted">Actual results will appear here once available.</p></article>';return;}
+  const ai=r.methods?.ai, rules=r.methods?.rules;
+  const aiAccuracy=r.summary?.ai?.accuracy ?? ai?.accuracy;
+  const rulesAccuracy=r.summary?.rules?.accuracy ?? rules?.accuracy;
+  const aiF1=r.summary?.ai?.macroF1 ?? ai?.macro?.f1;
+  const rulesF1=r.summary?.rules?.macroF1 ?? rules?.macro?.f1;
+  const pct=x=>typeof x==='number'&&Number.isFinite(x)?`${(x*100).toFixed(1)}%`:'Not reported';
+  const val=x=>typeof x==='number'&&Number.isFinite(x)?String(x):'Not reported';
+  const cost=r.cost?.usdPer100Requests;
+  const rows=[
+    ['Test-set size',val(r.testSet?.size)],
+    ['AI accuracy',pct(aiAccuracy)],
+    ['Keyword rules accuracy',pct(rulesAccuracy)],
+    ['Macro precision',pct(ai?.macro?.precision)],
+    ['Macro recall',pct(ai?.macro?.recall)],
+    ['AI macro F1 score',pct(aiF1)],
+    ['Keyword rules macro F1 score',pct(rulesF1)],
+    ['Mean latency (ms)',val(r.latency?.meanMs)],
+    ['P95 latency (ms)',val(r.latency?.p95Ms)],
+    ['Cost per 100 requests (USD)',typeof cost==='number'&&Number.isFinite(cost)?`$${cost.toFixed(4)}`:'Not reported']
+  ];
+  const per=ai?.perCategory;
+  const byCategory=per&&typeof per==='object'?table(['Category','Precision','Recall','F1','Support'],Object.entries(per).map(([cat,v])=>`<tr><td>${esc(label(cat))}</td><td>${esc(pct(v?.precision))}</td><td>${esc(pct(v?.recall))}</td><td>${esc(pct(v?.f1))}</td><td>${esc(val(v?.support))}</td></tr>`)):empty('No per-category metrics reported.');
+  const cm=ai?.confusionMatrix, labels=cm?.labels;
+  // The backend stores rows by actual label, with each column keyed by predicted label.
+  // Sparse matrices can omit zero-count cells or the unused 'invalid' row.
+  const matrix=Array.isArray(labels)?labels.map(actual=>labels.map(predicted=>cm.matrix?.[actual]?.[predicted]??0)):[];
+  const valid=Array.isArray(labels)&&labels.length>0&&cm.matrix&&typeof cm.matrix==='object'&&
+    matrix.every((row,i)=>row.every(n=>Number.isInteger(n)&&n>=0)&&
+      (!Number.isInteger(per?.[labels[i]]?.support)||row.reduce((a,b)=>a+b,0)===per[labels[i]].support))&&
+    matrix.flat().reduce((a,b)=>a+b,0)===r.testSet?.size;
+  let heatmap=empty('Confusion matrix not reported or incomplete.');
   if(valid){const max=Math.max(1,...matrix.flat());heatmap=`<div class="table-scroll"><table class="matrix"><thead><tr><th>Actual ↓ / Predicted →</th>${labels.map(l=>`<th>${esc(label(l))}</th>`).join('')}</tr></thead><tbody>${labels.map((l,i)=>`<tr><th scope="row">${esc(label(l))}</th>${matrix[i].map(n=>`<td style="background:rgba(40,119,91,${n/max*.85});color:${n/max>.6?'#fff':'#20352e'}">${n}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;}
-  target.innerHTML=`<article class="panel"><h2>Evaluation results</h2><p class="muted">${esc(r.model||'Classification model')}</p>${table(['Metric','Result'],rows.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`))}${byCategory}<h2>Confusion matrix heatmap</h2><p class="muted">Rows: actual categories. Columns: predicted categories.</p>${heatmap}<h2>Analysis and failure example</h2><p class="evaluation-notes">${esc(r.notes||'Not reported')}</p><p class="evaluation-notes">${esc(r.failureExample||'Not reported')}</p><details><summary>Raw evaluation results</summary><pre>${esc(JSON.stringify(r,null,2))}</pre></details></article>`;
+  const comparisons=[['AI model',aiAccuracy],['Keyword rules',rulesAccuracy]];
+  const bars=comparisons.map(([name,x])=>`<div class="progress-row"><div class="progress-label"><strong>${esc(name)}</strong><span>${esc(pct(x))}</span></div>${typeof x==='number'&&Number.isFinite(x)?`<div class="track"><div class="fill" style="width:${Math.min(100,Math.max(0,x*100))}%;background:${name==='AI model'?'#28775b':'#879c92'}"></div></div>`:''}</div>`).join('');
+  const difference=Number.isFinite(aiAccuracy)&&Number.isFinite(rulesAccuracy)?(aiAccuracy-rulesAccuracy)*100:null;
+  const comparisonNote=difference===null?'Accuracy comparison unavailable.':`The AI model ${difference>=0?'outperformed':'underperformed'} keyword rules by ${Math.abs(difference).toFixed(1)} percentage points on this test set.`;
+  // Two horizontal bars per category, using actual F1 values from both methods.
+  const groupCategories=[...new Set([...Object.keys(per||{}),...Object.keys(rules?.perCategory||{})])];
+  const f1Bar=(name,x,color)=>`<div style="display:grid;grid-template-columns:75px minmax(0,1fr) 80px;gap:8px;align-items:center;font-size:12px"><span>${esc(name)}</span><div class="track" style="height:12px" role="img" aria-label="${esc(name+' F1: '+pct(x))}">${Number.isFinite(x)?`<div class="fill" style="width:${Math.min(100,Math.max(0,x*100))}%;background:${color}"></div>`:''}</div><span style="text-align:right">${esc(pct(x))}</span></div>`;
+  const f1Chart=groupCategories.length?groupCategories.map(cat=>`<div class="progress-row"><strong>${esc(label(cat))}</strong>${f1Bar('AI',per?.[cat]?.f1,'#28775b')}${f1Bar('Rules',rules?.perCategory?.[cat]?.f1,'#879c92')}</div>`).join(''):empty('No category F1 results reported.');
+  const failures=Array.isArray(r.mistakes)&&r.mistakes.length?table(['Description','Expected','AI prediction','Rules prediction'],r.mistakes.slice(0,3).map(m=>`<tr><td>${esc(m.description)}</td><td>${esc(m.expected)}</td><td>${esc(m.ai)}</td><td>${esc(m.rules)}</td></tr>`)):empty('No failure examples reported.');
+  target.innerHTML=`<article class="panel"><h2>Evaluation results</h2><p class="muted">Model: ${esc(r.model?.name||'Not reported')}</p>${table(['Metric','Result'],rows.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`))}<h2>Accuracy comparison</h2>${bars}<p class="evaluation-notes">${esc(comparisonNote)}</p><h2>Per-category metrics</h2>${byCategory}<h2>F1 by category: AI vs. keyword rules</h2><p class="muted">F1 balances precision and recall. Each pair uses the same 0–100% scale.</p><div>${f1Chart}</div><h2>Confusion matrix heatmap</h2><p class="muted">Rows: actual categories. Columns: predicted categories. Darker cells represent higher counts.</p>${heatmap}<h2>Failure examples</h2>${failures}<details><summary>Raw evaluation results</summary><pre>${esc(JSON.stringify(r,null,2))}</pre></details></article>`;
 }
 (async()=>{if(api.token){try{await openApp(await api.request('/auth/me'));}catch(e){logout();$('auth-error').textContent=e.message;}}})();
