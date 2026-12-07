@@ -39,7 +39,7 @@ All routes except register and login need `Authorization: Bearer <token>` (401 w
 | `GET /api/budgets`, `PUT /api/budgets` | List budgets; create or update `{category, limit}` |
 | `GET /api/categories` | The fixed category list; other categories are a 400 |
 | `GET /api/evaluation` | The categorizer's `evaluation/results.json`, unchanged; 404 until it exists |
-| `POST /api/agent` | `{goal, approve?}` → the budget assistant's steps as server-sent events (read with `fetch`, token in the header); it acts as the logged-in user, `set_budget` runs only with `approve: true`; one run at a time, 30 per hour; 501 until `agent/agent.js` accepts a `tools` option |
+| `POST /api/agent` | `{goal, approve?}` → the budget assistant's steps as server-sent events (read with `fetch`, token in the header); it acts as the logged-in user, `set_budget` runs only with `approve: true`; one run at a time, 30 per hour. On the live site it uses the same Groq model as the categorizer (`LLM_*` settings) |
 
 ## Getting started
 Requires **Node.js 22+**.
