@@ -1,7 +1,7 @@
 // agent/categorizer-server.js — the AI categorizer as an HTTP service, in the contract the backend expects:
 //   POST /api/categorize  {"description": "UBER *TRIP 4521"}  →  200 {"category": "transport"}
 // Run: LLM_BASE_URL=… LLM_API_KEY=… LLM_MODEL=… node agent/categorizer-server.js
-// Then start the API with CATEGORIZER_URL=http://localhost:4100/api/categorize npm run api
+// Then start the API with CATEGORIZER_URL=http://127.0.0.1:4100/api/categorize npm run api
 // Any error answer (400, 502, 503, or a timeout) makes the backend use its keyword rules, so saving never fails because of the AI.
 const express = require("express");
 const { categorizeWithLLM, configured, model } = require("./categorizer");
