@@ -9,7 +9,10 @@ function connect() {
   if (process.env.DATABASE_URL) {
     const { Pool } = require("pg");
     const ca = process.env.DATABASE_CA_FILE;               // RDS: AWS's certificate bundle, so the connection is encrypted and verified
-    const pool = new Pool({ connectionString: process.env.DATABASE_URL, ...(ca && { ssl: { ca: fs.readFileSync(ca, "utf8") } }) });
+    const pool = new Pool({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 5000,   // fail fast, don't hang, when the database is unreachable
+                            ...(ca && { ssl: { ca: fs.readFileSync(ca, "utf8") } }) });
+    // an idle connection the database drops (restart, maintenance) emits "error"; unhandled, it would crash the whole API
+    pool.on("error", (err) => console.error("database connection lost:", err.message));
     return {
       kind: "PostgreSQL (DATABASE_URL)",
       query: async (text, params) => { const r = await pool.query(text, params); return { rows: r.rows, affectedRows: r.rowCount }; },

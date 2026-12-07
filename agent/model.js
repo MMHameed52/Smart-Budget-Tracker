@@ -22,7 +22,6 @@ async function realModel(messages, toolSpecs) {
 const CATS = ["groceries", "dining", "transport", "rent", "utilities", "entertainment", "shopping", "health"];
 function scriptedModel(messages) {
   const goal = messages.find(m => m.role === "user")?.content ?? "";
-  const userId = Number((goal.match(/user\s*(?:id\s*)?(\d+)/i) || [])[1] ?? 1);
   const category = CATS.find(c => goal.toLowerCase().includes(c)) ?? (/\bfood\b/i.test(goal) ? "dining" : undefined);
   const limit = Number((goal.match(/\$?\s?(\d+(?:\.\d+)?)/) || [])[1]);
   const results = messages.filter(m => m.role === "tool").map(m => ({ name: m.name, data: JSON.parse(m.content) }));
@@ -33,15 +32,15 @@ function scriptedModel(messages) {
   if (failed) return say(`I could not finish: ${failed.data.error}`);
 
   if (/\b(set|change|raise|lower|update)\b.*\bbudget\b/i.test(goal) && category && limit) {
-    if (!got("set_budget")) return call("set_budget", { userId, category, limit });
+    if (!got("set_budget")) return call("set_budget", { category, limit });
     return say(`Your ${category} budget is now $${got("set_budget").limit} per month.`);
   }
   if (/\b(list|show|recent|latest|transactions)\b/i.test(goal)) {
-    if (!got("list_transactions")) return call("list_transactions", { userId, ...(category && { category }), limit: 5 });
+    if (!got("list_transactions")) return call("list_transactions", { ...(category && { category }), limit: 5 });
     const t = got("list_transactions");
     return say(t.length ? `Latest ${t.length}: ` + t.map(x => `${x.description} $${x.amount} (${x.category})`).join("; ") + "." : "No transactions found.");
   }
-  if (!got("get_spending")) return call("get_spending", { userId });
+  if (!got("get_spending")) return call("get_spending", {});
   const cats = got("get_spending").categories.filter(c => !category || c.category === category);
   if (!cats.length) return say("No spending recorded for that yet.");
   return say(cats.map(c => `${c.category}: $${c.spent}` + (c.limit == null ? " (no budget)" : ` of $${c.limit} (${c.percent}%, ${c.status})`)).join("; ") + ".");

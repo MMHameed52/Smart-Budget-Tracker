@@ -15,6 +15,7 @@ const corrections = [];
 let nextTx = 4;                                             // ids must not be reused after a delete
 const n = (v) => (v === undefined || v === null ? null : Number(v));
 module.exports = {
+  health: { async ping() { return "in-memory"; } },
   users: {
     async findById(id) { const u = users.find(u => u.id === Number(id)); return u ? publicUser(u) : null; },
     async findByEmail(email) { return users.find(u => u.email === email) ?? null; },

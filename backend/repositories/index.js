@@ -4,4 +4,5 @@ module.exports = process.env.REPO === "memory" ? require("./memory") : {
   budgets: require("./budgets.repo.pg"),
   transactions: require("./transactions.repo.pg"),
   corrections: require("./corrections.repo.pg"),
+  health: require("./health.repo.pg"),
 };

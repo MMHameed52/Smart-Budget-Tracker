@@ -2,6 +2,8 @@
 
 A web app that **tracks expenses, categorizes them automatically and warns users before they go over budget.**
 
+**Live site:** http://52.14.120.226:3000 (AWS, us-east-2). The API serves the web page (`frontend/web`) and the API from the same address, so the page calls `/api/...` with no CORS setup; `/api/health` shows `{"status":"ok", "database": …}`, and every other `/api/...` route except login needs a token (see [API](#api)).
+
 ## What it does
 - **Track expenses** – record transactions and review them by date, category or amount.
 - **Auto-categorize** – new transactions are assigned a category (groceries, rent, transport, …) without manual work.
@@ -22,6 +24,8 @@ All routes except register and login need `Authorization: Bearer <token>` (401 w
 
 | Method & path | What it does |
 |---------------|--------------|
+| `GET /` | The web page from `frontend/web` (its `server.js`, Person 2's dev server, is never served) |
+| `GET /api/health` | No login: `{name, status, database}`; 200 when the API and its database answer, 503 when the database does not |
 | `POST /api/auth/register` | `{name, email, password}` → `{token, user}` |
 | `POST /api/auth/login` | `{email, password}` → `{token, user}` |
 | `GET /api/auth/me` | The logged-in user |
@@ -35,6 +39,7 @@ All routes except register and login need `Authorization: Bearer <token>` (401 w
 | `GET /api/budgets`, `PUT /api/budgets` | List budgets; create or update `{category, limit}` |
 | `GET /api/categories` | The fixed category list; other categories are a 400 |
 | `GET /api/evaluation` | The categorizer's `evaluation/results.json`, unchanged; 404 until it exists |
+| `POST /api/agent` | `{goal, approve?}` → the budget assistant's steps as server-sent events (read with `fetch`, token in the header); it acts as the logged-in user, `set_budget` runs only with `approve: true`; one run at a time, 30 per hour; 501 until `agent/agent.js` accepts a `tools` option |
 
 ## Getting started
 Requires **Node.js 22+**.
@@ -51,7 +56,7 @@ npm test              # API tests
 ```
 Demo login: `maria@example.com` / `password123`.
 
-Environment variables: `AUTH_SECRET` (signs login tokens; required in production), `DATABASE_URL` (PostgreSQL, e.g. RDS; data then survives restarts), `DATABASE_CA_FILE` (RDS certificate bundle for an encrypted connection), `CATEGORIZER_URL` (the AI categorizer, `POST {description}` → `{category}`; keyword rules when unset or failing), `CATEGORIZER_TIMEOUT_MS` (default 3000), `EVALUATION_FILE` (default `evaluation/results.json`), `PORT` (API, default 3000), `WEB_ORIGIN` (allowed CORS origin, default `http://localhost:5173`), `BUDGET_API_URL` (where the agent finds the API, default `http://localhost:3000`).
+Environment variables: `AUTH_SECRET` (signs login tokens; required in production), `DATABASE_URL` (PostgreSQL, e.g. RDS; data then survives restarts), `DATABASE_CA_FILE` (RDS certificate bundle for an encrypted connection), `CATEGORIZER_URL` (the AI categorizer, `POST {description}` → `{category}`; keyword rules when unset or failing), `CATEGORIZER_TIMEOUT_MS` (default 3000), `EVALUATION_FILE` (default `evaluation/results.json`), `PORT` (API, default 3000), `WEB_ORIGIN` (allowed CORS origin when the page runs elsewhere, such as Vite in development; default `http://localhost:5173`), `BUDGET_API_URL` (where the agent finds the API, default `http://localhost:3000`). All of them are listed in `.env.example`.
 
 ### Use a real model for the agent (free options)
 Without these variables the agent uses a scripted stand-in, so it runs with no key.
@@ -64,6 +69,32 @@ LLM_BASE_URL=https://openrouter.ai/api/v1 LLM_API_KEY=sk-or-... LLM_MODEL=meta-l
 LLM_BASE_URL=http://localhost:11434/v1 LLM_API_KEY=ollama LLM_MODEL=llama3.1 npm run agent
 ```
 Keep keys in a `.env` file (git-ignored); never commit them.
+
+## Deploy on AWS
+The live API runs on one EC2 instance with an RDS PostgreSQL database, both in `us-east-2` on the AWS Free plan (usage comes out of the plan's credits).
+
+| Piece | Setup |
+|-------|-------|
+| EC2 `smart-budget-tracker` | `t4g.small`, Ubuntu 24.04, Node 22; security group `smart-budget-tracker-web` allows SSH from the owner's IP and port 3000 from anywhere |
+| RDS `smart-budget-tracker` | PostgreSQL 18, `db.t4g.micro`, 20 GB, single-AZ, encrypted, not public; security group `smart-budget-tracker-db` allows 5432 only from the EC2 security group |
+| API service | `systemd` unit `smart-budget-tracker` runs `node backend/server.js` as user `budget` from `/opt/smart-budget-tracker` |
+| AI categorizer | `systemd` unit `smart-budget-categorizer` runs `node agent/categorizer-server.js` on port 4100 (not open to the internet), model `openai/gpt-oss-120b` on Groq; the API reaches it through `CATEGORIZER_URL` and falls back to keyword rules if it fails |
+| Secrets | `/etc/smart-budget-tracker.env` (root only): `NODE_ENV=production`, `AUTH_SECRET`, `DATABASE_URL` (app user `budget_app`), `DATABASE_CA_FILE=/etc/ssl/certs/rds-global-bundle.pem`, `CATEGORIZER_URL`; `/etc/smart-budget-categorizer.env` (root only): `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`. The RDS admin password lives in Secrets Manager |
+
+Update the live API after pushing to `main`:
+```bash
+ssh -i ~/.ssh/smart-budget-tracker.pem ubuntu@52.14.120.226
+cd /opt/smart-budget-tracker && git pull && npm ci --omit=dev && sudo systemctl restart smart-budget-tracker smart-budget-categorizer
+sudo journalctl -u smart-budget-tracker -f     # logs (or -u smart-budget-categorizer)
+```
+Tables are created on first start (`schema.sql` never drops anything); `seed.sql` adds the demo accounts only to an empty database.
+
+### Teardown (after the presentation)
+1. Stop and disable `smart-budget-categorizer`, and delete the Groq API key at console.groq.com.
+2. RDS: turn off deletion protection, then delete `smart-budget-tracker` with **no final snapshot** and automated backups deleted.
+3. EC2: terminate `smart-budget-tracker` (its disk is deleted with it).
+4. Delete the security groups `smart-budget-tracker-db` and `smart-budget-tracker-web`, the DB subnet group `smart-budget-tracker`, and the key pair `smart-budget-tracker`.
+5. Delete the budget `smart-budget-tracker-credit-use` last.
 
 ## Credits
 Starter code adapted from ITEC Lectures 08 and 10 demo kits.
