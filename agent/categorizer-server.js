@@ -19,7 +19,7 @@ app.post("/api/categorize", async (req, res) => {
   try {
     const r = await categorizeWithLLM(description, { timeoutMs: Number(process.env.CATEGORIZER_LLM_TIMEOUT_MS) || 2500 });
     served++; totalMs += r.ms;
-    console.log(`${r.ms}ms  ${JSON.stringify(description)} → ${r.category ?? `unusable reply ${JSON.stringify(r.raw)}`}`);
+    console.log(`${r.ms}ms  ${description.length}-character description → ${r.category ?? "unusable reply"}`);   // no transaction text in the logs
     if (!r.category) { failed++; return res.status(502).json({ error: "model reply was not a category", reply: r.raw }); }
     res.json({ category: r.category });
   } catch (err) {
@@ -30,4 +30,5 @@ app.post("/api/categorize", async (req, res) => {
 });
 
 const PORT = process.env.CATEGORIZER_PORT || 4100;           // the API owns :3000, the agent :4000
-app.listen(PORT, () => console.log(`AI categorizer on http://localhost:${PORT}/api/categorize — model: ${model()}${configured() ? "" : " (LLM not configured: every request answers 503)"}`));
+const HOST = process.env.CATEGORIZER_HOST || "127.0.0.1";    // only the API on the same machine may call it
+app.listen(PORT, HOST, () => console.log(`AI categorizer on http://${HOST}:${PORT}/api/categorize — model: ${model()}${configured() ? "" : " (LLM not configured: every request answers 503)"}`));
