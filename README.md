@@ -2,7 +2,7 @@
 
 A web app that **tracks expenses, categorizes them automatically and warns users before they go over budget.**
 
-**Live site:** http://52.14.120.226:3000 (AWS, us-east-2). The API serves the web page (`frontend/web`) and the API from the same address, so the page calls `/api/...` with no CORS setup; `/api/health` shows `{"status":"ok", "database": …}`, and every other `/api/...` route except login needs a token (see [API](#api)).
+**Live site:** https://d2voxszrinef9.cloudfront.net (AWS CloudFront in front of EC2 in us-east-2). The API serves the web page (`frontend/web`) and the API from the same address, so the page calls `/api/...` with no CORS setup; `/api/health` shows `{"status":"ok", "database": …}`, and every other `/api/...` route except login needs a token (see [API](#api)).
 
 ## What it does
 - **Track expenses** – record transactions and review them by date, category or amount.
@@ -75,7 +75,8 @@ The live API runs on one EC2 instance with an RDS PostgreSQL database, both in `
 
 | Piece | Setup |
 |-------|-------|
-| EC2 `smart-budget-tracker` | `t4g.small`, Ubuntu 24.04, Node 22; security group `smart-budget-tracker-web` allows SSH from the owner's IP and port 3000 from anywhere |
+| CloudFront `E1SMXLATB0EKQB` | `https://d2voxszrinef9.cloudfront.net`: HTTPS (HTTP redirects), no caching, all methods, headers and query strings passed to the origin, managed security-headers policy; origin is the EC2 public DNS on port 3000 over HTTP |
+| EC2 `smart-budget-tracker` | `t4g.small`, Ubuntu 24.04, Node 22, Elastic IP `3.131.105.42` (`eipalloc-0d02458c3ddc460fe`) so the address survives a stop/start; security group `smart-budget-tracker-web` allows SSH from the owner's IP and port 3000 from anywhere (CloudFront's origin, and the plain-HTTP address `http://3.131.105.42:3000`) |
 | RDS `smart-budget-tracker` | PostgreSQL 18, `db.t4g.micro`, 20 GB, single-AZ, encrypted, not public; security group `smart-budget-tracker-db` allows 5432 only from the EC2 security group |
 | API service | `systemd` unit `smart-budget-tracker` runs `node backend/server.js` as user `budget` from `/opt/smart-budget-tracker` |
 | AI categorizer | `systemd` unit `smart-budget-categorizer` runs `node agent/categorizer-server.js` on port 4100 (not open to the internet), model `openai/gpt-oss-120b` on Groq; the API reaches it through `CATEGORIZER_URL` and falls back to keyword rules if it fails |
@@ -83,18 +84,19 @@ The live API runs on one EC2 instance with an RDS PostgreSQL database, both in `
 
 Update the live API after pushing to `main`:
 ```bash
-ssh -i ~/.ssh/smart-budget-tracker.pem ubuntu@52.14.120.226
+ssh -i ~/.ssh/smart-budget-tracker.pem ubuntu@3.131.105.42
 cd /opt/smart-budget-tracker && git pull && npm ci --omit=dev && sudo systemctl restart smart-budget-tracker smart-budget-categorizer
 sudo journalctl -u smart-budget-tracker -f     # logs (or -u smart-budget-categorizer)
 ```
 Tables are created on first start (`schema.sql` never drops anything); `seed.sql` adds the demo accounts only to an empty database.
 
 ### Teardown (after the presentation)
-1. Stop and disable `smart-budget-categorizer`, and delete the Groq API key at console.groq.com.
-2. RDS: turn off deletion protection, then delete `smart-budget-tracker` with **no final snapshot** and automated backups deleted.
-3. EC2: terminate `smart-budget-tracker` (its disk is deleted with it).
-4. Delete the security groups `smart-budget-tracker-db` and `smart-budget-tracker-web`, the DB subnet group `smart-budget-tracker`, and the key pair `smart-budget-tracker`.
-5. Delete the budget `smart-budget-tracker-credit-use` last.
+1. CloudFront: disable `E1SMXLATB0EKQB`, wait until it shows Deployed, then delete it.
+2. Stop and disable `smart-budget-categorizer`, and delete the Groq API key at console.groq.com.
+3. RDS: turn off deletion protection, then delete `smart-budget-tracker` with **no final snapshot** and automated backups deleted.
+4. EC2: terminate `smart-budget-tracker` (its disk is deleted with it), then release the Elastic IP `3.131.105.42` (it is charged while it is not attached).
+5. Delete the security groups `smart-budget-tracker-db` and `smart-budget-tracker-web`, the DB subnet group `smart-budget-tracker`, and the key pair `smart-budget-tracker`.
+6. Delete the budget `smart-budget-tracker-credit-use` last.
 
 ## Credits
 Starter code adapted from ITEC Lectures 08 and 10 demo kits.
