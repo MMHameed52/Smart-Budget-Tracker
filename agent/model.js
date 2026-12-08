@@ -1,21 +1,40 @@
 // agent/model.js — the agent's brain, behind ONE function: complete(messages, toolSpecs) → { content, tool_calls }
 // Real model: any OpenAI-compatible chat endpoint (Groq, OpenRouter, Ollama, xAI, OpenAI, Mistral…) via 3 env vars:
-//   LLM_BASE_URL=https://api.groq.com/openai/v1  LLM_API_KEY=gsk_…  LLM_MODEL=llama-3.3-70b-versatile
+//   LLM_BASE_URL=https://api.groq.com/openai/v1  LLM_API_KEY=gsk_…  LLM_MODEL=openai/gpt-oss-120b
 // No env vars → a SCRIPTED brain that plans the same way for the demo goal, so the loop runs with zero keys.
 async function complete(messages, toolSpecs) {
   if (process.env.LLM_BASE_URL) return realModel(messages, toolSpecs);
   return scriptedModel(messages);
 }
 
+// Some providers (Groq) check each tool call against the tool's schema and answer 400 "tool call validation failed"
+// instead of returning the call. That is the model's mistake, not an outage, so it goes back to the model as feedback
+// and the model gets up to 2 more tries; after that the agent stops with an honest answer rather than crashing.
+const MAX_TOOL_RETRIES = 2;
 async function realModel(messages, toolSpecs) {
-  const res = await fetch(process.env.LLM_BASE_URL.replace(/\/$/, "") + "/chat/completions", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: "Bearer " + process.env.LLM_API_KEY },   // key lives on the SERVER
-    body: JSON.stringify({ model: process.env.LLM_MODEL, messages, tools: toolSpecs, tool_choice: "auto", temperature: 0 }),
-  });
-  if (!res.ok) throw new Error("LLM HTTP " + res.status + ": " + (await res.text()).slice(0, 200));
-  const msg = (await res.json()).choices[0].message;
-  return { content: msg.content, tool_calls: (msg.tool_calls ?? []).map(c => ({ id: c.id, name: c.function.name, args: JSON.parse(c.function.arguments || "{}") })) };
+  const convo = [...messages];                               // retries add feedback here, never to the caller's list
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(process.env.LLM_BASE_URL.replace(/\/$/, "") + "/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + process.env.LLM_API_KEY },   // key lives on the SERVER
+      body: JSON.stringify({ model: process.env.LLM_MODEL, messages: convo, tools: toolSpecs, tool_choice: "auto", temperature: 0 }),
+    });
+    let problem;
+    if (!res.ok) {
+      const text = await res.text();
+      const err = (() => { try { return JSON.parse(text).error ?? {}; } catch { return {}; } })();
+      if (res.status !== 400 || !(err.code === "tool_use_failed" || /tool call validation failed/i.test(err.message ?? "")))
+        throw new Error("LLM HTTP " + res.status + ": " + text.slice(0, 200));       // a real failure: wrong key, limit, outage
+      problem = err.message || "tool call validation failed";
+    } else {
+      const msg = (await res.json()).choices[0].message;
+      try {
+        return { content: msg.content, tool_calls: (msg.tool_calls ?? []).map(c => ({ id: c.id, name: c.function.name, args: JSON.parse(c.function.arguments || "{}") })) };
+      } catch { problem = "the tool call's arguments were not valid JSON"; }
+    }
+    if (attempt === MAX_TOOL_RETRIES) return { content: `I could not complete that: my tool call was rejected (${problem.slice(0, 150)}).`, tool_calls: [] };
+    convo.push({ role: "user", content: `Your last tool call was rejected: ${problem.slice(0, 300)}. Call the tool again with arguments that match its schema exactly, and leave out optional arguments you do not need.` });
+  }
 }
 
 // A stand-in brain: decides the next step from what has been observed so far (exactly what a real model does, minus the language)

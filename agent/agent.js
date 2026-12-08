@@ -8,7 +8,10 @@ const SYSTEM = "You are the Smart Budget Tracker assistant. The tools act as the
 // per-user set (same names and parameters, run() calls its services directly), so the assistant acts as the logged-in user.
 async function runAgent(goal, { approve = false, maxSteps = 6, emit = () => {}, tools: toolset = tools } = {}) {
   const specs = toolset === tools ? toolSpecs : toolset.map(t => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.parameters } }));
-  const messages = [{ role: "system", content: SYSTEM }, { role: "user", content: goal }];
+  // the model does not know today's date: without it, it guesses a past month or sends month: null (dates in UTC, like the API)
+  const today = new Date().toISOString().slice(0, 10);
+  const system = `${SYSTEM} Today is ${today}, so this month is ${today.slice(0, 7)}; for this month, leave the month argument out.`;
+  const messages = [{ role: "system", content: system }, { role: "user", content: goal }];
   const audit = [];
   for (let step = 1; step <= maxSteps; step++) {
     const reply = await complete(messages, specs);                           // THINK (the model never executes anything)
